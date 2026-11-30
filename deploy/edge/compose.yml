@@ -1,0 +1,26 @@
+# Porta de entrada da VPS: Caddy com HTTPS automatico (Let's Encrypt) na
+# frente dos dois ambientes. Sobe uma vez e fica (deploy/README.md):
+#   docker compose -f /opt/feztival/edge/compose.yml up -d
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    env_file: edge.env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}
+
+networks:
+  edge:
+    name: feztival-edge

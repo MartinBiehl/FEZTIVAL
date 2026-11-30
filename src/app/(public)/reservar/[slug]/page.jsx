@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Contract from '../../../../views/Contract/Contract.jsx';
-import { fetchArtistBySlug, fetchArtistSlugs } from '../../../../lib/artistQueries.js';
+import { fetchArtistBySlug } from '../../../../lib/artistQueries.js';
 
 /*
  * Formulário de proposta, não conteúdo de descoberta: fica fora do índice.
@@ -29,15 +29,14 @@ export default async function Page({ params }) {
 }
 
 /*
- * Prerender dos perfis no build: HTML estático pronto para indexação,
- * em vez de renderizado sob demanda.
- *
- * Slugs que surgirem depois do build (artista publicado pelo cadastro) são
- * renderizados no primeiro acesso, e revalidate atualiza os já gerados.
+ * ISR sem prerender no build: o build não lê o banco (a imagem Docker é
+ * montada sem ele). Cada perfil é renderizado no primeiro acesso e fica em
+ * cache como HTML estático — o buscador recebe a mesma página completa — e
+ * revalidate atualiza os já gerados. A lista vazia é de propósito: sem
+ * generateStaticParams a rota seria renderizada a cada acesso.
  */
 export const revalidate = 3600;
 
-export async function generateStaticParams() {
-  const slugs = await fetchArtistSlugs();
-  return slugs.map((slug) => ({ slug }));
+export function generateStaticParams() {
+  return [];
 }
