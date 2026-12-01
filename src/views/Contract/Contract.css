@@ -671,3 +671,53 @@ label.contract-field > small {
     text-align: center;
   }
 }
+
+/* Data pela agenda do artista (DatePicker no lugar do campo nativo). */
+.contract-field--date > label {
+  margin-bottom: 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.contract-field--date .date-picker__trigger {
+  min-height: 52px;
+  padding: 0.85rem 1rem;
+}
+
+.contract-field__availability,
+.contract-field__warning {
+  display: block;
+  line-height: 1.45;
+}
+
+.contract-field__availability--ok {
+  color: #0b7a43 !important;
+  font-weight: 600;
+}
+
+.contract-field__availability--warn,
+.contract-field__warning {
+  color: #8a5a00 !important;
+}
+
+.proposal-ticket__surcharge {
+  display: inline-block;
+  width: fit-content;
+  margin-top: 0.2rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--ink) !important;
+  font-size: 0.68rem !important;
+  font-weight: 800;
+}
+
+/* As dicas abaixo da data e do horario tem alturas diferentes: alinha pelo topo. */
+.contract-grid {
+  align-items: start;
+}
+
+.contract-grid > .contract-field {
+  align-content: start;
+}

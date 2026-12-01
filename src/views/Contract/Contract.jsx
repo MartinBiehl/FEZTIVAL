@@ -5,7 +5,13 @@ import { AnimatePresence } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Check, CircleAlert } from 'lucide-react';
+import DatePicker from '../../components/DatePicker/DatePicker.jsx';
 import ProposalReviewModal from '../../components/ProposalReviewModal/ProposalReviewModal.jsx';
+import useSaoPauloNow from '../../hooks/useSaoPauloNow.js';
+import {
+  LEAD_MINUTES, fitsAt, formatSlots, minutesUntil, nowInSaoPaulo, publicDayState,
+} from '../../lib/availability.js';
+import '../../components/Calendar/Calendar.css';
 import TimeInput from '../../components/TimeInput/TimeInput.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
@@ -13,7 +19,7 @@ import {
 } from '../../lib/artistDisplay.js';
 import { createBooking } from '../../lib/bookingActions.js';
 import {
-  estimatePrice, eventEnd, formatEventTime, formatEventTimeRange, joinEventLocation, nowTimeIso,
+  estimatePrice, eventEnd, formatEventTime, formatEventTimeRange, joinEventLocation,
   parseFormDate, startsAfterMidnight, todayIso,
 } from '../../lib/bookingDisplay.js';
 import { formatPhone } from '../../lib/phone.js';
@@ -67,11 +73,13 @@ const FIELD_MESSAGES = {
     valueMissing: 'Escolha a data do evento.',
     badInput: 'Essa data não existe.',
     rangeUnderflow: 'Essa data já passou. Escolha hoje ou uma data futura.',
+    dayOff: 'O artista não está disponível nesta data. Escolha outro dia.',
   },
   time: {
     valueMissing: 'Informe o horário de início.',
     patternMismatch: 'Use um horário entre 00:00 e 23:59.',
-    past: 'Esse horário já passou. Escolha um horário mais tarde.',
+    tooSoon: 'O show precisa começar daqui a pelo menos 3 horas.',
+    tooSoonToday: 'Para hoje, o show precisa começar daqui a pelo menos 3 horas.',
   },
   guestCount: {
     valueMissing: 'Informe quantos convidados.',
@@ -98,10 +106,12 @@ const FIELD_MESSAGES = {
 const VALIDITY_KEYS = ['valueMissing', 'badInput', 'patternMismatch', 'rangeUnderflow', 'rangeOverflow', 'stepMismatch', 'tooShort'];
 
 /* Erro atual de um campo, ou null. Os campos ausentes (ex.: phone) passam. */
-function validateField(form, name) {
+function validateField(form, name, agenda) {
   const messages = FIELD_MESSAGES[name];
   const field = form.elements.namedItem(name);
   if (!messages || !field) return null;
+  // A data vem do seletor (input escondido, que o navegador nao valida).
+  if (name === 'date' && !field.value) return messages.valueMissing;
 
   // Grupo de radios: vale o valor marcado.
   if (!('validity' in field)) return field.value ? null : messages.valueMissing;
@@ -111,12 +121,17 @@ function validateField(form, name) {
    * Data e horario no fuso do produto, nao do navegador. O min do campo de
    * data tambem barra, mas so depois de montar: aqui a regra nao depende dele.
    */
+  const now = nowInSaoPaulo();
   const today = todayIso();
   if (name === 'date' && field.value && !parseFormDate(field.value)) return messages.badInput;
   if (name === 'date' && field.value && field.value < today) return messages.rangeUnderflow;
-  if (name === 'time' && isTimeOfDay(field.value) && form.elements.namedItem('date').value === today
-    && field.value <= nowTimeIso()) {
-    return messages.past;
+  // Folga declarada: o servidor recusaria (bookingActions.js, isDayOff).
+  if (name === 'date' && agenda?.exceptions?.[field.value]?.off) return messages.dayOff;
+  const date = form.elements.namedItem('date').value;
+  // Antecedencia minima de 3h, a mesma regra de createBooking.
+  if (name === 'time' && isTimeOfDay(field.value) && parseFormDate(date) && date >= today
+    && minutesUntil(date, field.value, now) < LEAD_MINUTES) {
+    return date === today ? messages.tooSoonToday : messages.tooSoon;
   }
 
   const failed = VALIDITY_KEYS.find((key) => field.validity[key]);
@@ -149,6 +164,30 @@ function TimeHint({ time, duration }) {
   return <small>Termina às {formatEventTime(end.time)} do dia seguinte.</small>;
 }
 
+/*
+ * Situacao do dia escolhido, abaixo da data: faixas livres, dia fora da rotina
+ * (o artista ainda decide) ou o acrescimo de hoje.
+ */
+function DateHint({ id, state, sameDay }) {
+  if (!state) return null;
+  const text = {
+    available: `Livre: ${formatSlots(state.free)}.`,
+    partial: `Parcialmente livre: ${formatSlots(state.free)}.`,
+    booked: 'Agenda cheia neste dia.',
+    late: 'Para hoje, já não há horário livre com 3 horas de antecedência.',
+    off: 'Fora dos dias de show do artista. Ele pode aceitar mesmo assim.',
+    unknown: null,
+    past: null,
+  }[state.status];
+  if (!text) return null;
+  const tone = ['available', 'partial'].includes(state.status) ? 'ok' : 'warn';
+  return (
+    <small id={id} className={`contract-field__availability contract-field__availability--${tone}`}>
+      {text}{sameDay && tone === 'ok' ? ' Proposta para hoje: +10%.' : ''}
+    </small>
+  );
+}
+
 /* Props de acessibilidade de um campo com erro. */
 function errorProps(name, message) {
   return message
@@ -169,8 +208,8 @@ function initials(name) {
 }
 
 /* Ingresso que se preenche enquanto o formulario e digitado. */
-function ProposalTicket({ artist, draft }) {
-  const estimate = estimatePrice(artist, draft.duration);
+function ProposalTicket({ artist, draft, sameDay }) {
+  const estimate = estimatePrice(artist, draft.duration, { sameDay });
   const rows = [
     ['Evento', draft.eventType],
     ['Data', formatEventDate(draft.date)],
@@ -207,6 +246,9 @@ function ProposalTicket({ artist, draft }) {
       <div className="proposal-ticket__price">
         <span>Valor estimado</span>
         <strong>{formatMoney(estimate)}</strong>
+        {sameDay && estimate != null && (
+          <span className="proposal-ticket__surcharge">Inclui +10% por ser para hoje</span>
+        )}
         <small>O artista confirma o valor final ao aceitar.</small>
       </div>
     </aside>
@@ -227,9 +269,48 @@ function Contract({ artist }) {
   const formRef = useRef(null);
   const [isSending, startSending] = useTransition();
   // Definida apos montar: a pagina e prerenderizada, e a data do build divergiria da do visitante.
-  const [minDate, setMinDate] = useState(undefined);
+  const now = useSaoPauloNow();
+  const [eventDate, setEventDate] = useState('');
   const reviewTriggerRef = useRef(null);
-  useEffect(() => setMinDate(todayIso()), []);
+  const { agenda } = artist;
+  const sameDay = Boolean(now && eventDate === now.today);
+
+  /*
+   * Vindo do perfil ou da busca (?data=AAAA-MM-DD&hora=HH:MM), a proposta ja
+   * chega com o dia (e o horario) escolhidos. Lido depois de montar.
+   */
+  useEffect(() => {
+    if (!now) return;
+    const params = new URLSearchParams(window.location.search);
+    const date = params.get('data');
+    const time = params.get('hora');
+    const form = formRef.current;
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= now.today && !readDraft(artist.slug)) {
+      setEventDate(date);
+      if (form && isTimeOfDay(time)) form.elements.namedItem('time').value = time;
+      setDraft((current) => ({ ...current, date, ...(isTimeOfDay(time) ? { time } : {}) }));
+    }
+    // So quando "agora" fica conhecido pela primeira vez.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(now)]);
+
+  /* Escolha no calendario: o campo e controlado, entao o onChange do form nao dispara. */
+  function chooseDate(date) {
+    setEventDate(date);
+    setDraft((current) => ({ ...current, date }));
+    const form = formRef.current;
+    if (!form) return;
+    // O input escondido so recebe o valor no proximo render.
+    requestAnimationFrame(() => {
+      const partners = form.elements.namedItem('time').value || fieldErrors.time ? ['time'] : [];
+      revalidate(form, ['date', ...partners]);
+    });
+  }
+
+  const dayState = eventDate && now ? publicDayState(eventDate, agenda, now) : null;
+  const fits = eventDate && isTimeOfDay(draft.time) && now
+    ? fitsAt(eventDate, draft.time, draft.duration, agenda, now)
+    : null;
 
   // Devolve ao formulario o que foi preenchido antes do login.
   useEffect(() => {
@@ -239,6 +320,10 @@ function Contract({ artist }) {
     Object.entries(saved).forEach(([name, value]) => {
       if (name === 'phone') {
         setPhone(formatPhone(String(value)));
+        return;
+      }
+      if (name === 'date') {
+        setEventDate(String(value));
         return;
       }
       // Radios (tipo, duracao, som) chegam como RadioNodeList, que tambem aceita value.
@@ -267,6 +352,12 @@ function Contract({ artist }) {
         return;
       }
       setReviewData(null);
+      if (result.error && result.field) {
+        // Agenda mudou entre a escolha e o envio: o erro vai para o campo certo.
+        setFieldErrors((current) => ({ ...current, [result.field]: result.error }));
+        document.getElementById(result.field === 'date' ? 'contract-date' : 'contract-time')?.focus();
+        return;
+      }
       if (result.error) {
         setError(result.error);
         return;
@@ -281,7 +372,7 @@ function Contract({ artist }) {
     setFieldErrors((current) => {
       const next = { ...current };
       names.forEach((name) => {
-        next[name] = validateField(form, name);
+        next[name] = validateField(form, name, agenda);
       });
       return next;
     });
@@ -318,11 +409,15 @@ function Contract({ artist }) {
     event.preventDefault();
     setError('');
     const form = event.currentTarget;
-    const errors = Object.fromEntries(Object.keys(FIELD_MESSAGES).map((name) => [name, validateField(form, name)]));
+    const errors = Object.fromEntries(Object.keys(FIELD_MESSAGES).map((name) => [name, validateField(form, name, agenda)]));
     setFieldErrors(errors);
 
     const firstInvalid = Object.keys(FIELD_MESSAGES).find((name) => errors[name]);
     if (firstInvalid) {
+      if (firstInvalid === 'date') {
+        document.getElementById('contract-date')?.focus();
+        return;
+      }
       const field = form.elements.namedItem(firstInvalid);
       // Grupo de radios nao recebe foco: vai para a primeira opcao.
       (field.focus ? field : field[0])?.focus();
@@ -403,17 +498,44 @@ function Contract({ artist }) {
             </fieldset>
 
             <div className="contract-grid">
-              <label className="contract-field">
-                <span>Data</span>
-                <input name="date" type="date" min={minDate} max="9999-12-31" required {...errorProps('date', fieldErrors.date)} />
-                <FieldError name="date" message={fieldErrors.date} />
-              </label>
+              <div className="contract-field contract-field--date">
+                <label htmlFor="contract-date">Data</label>
+                <input type="hidden" name="date" value={eventDate} />
+                <DatePicker
+                  id="contract-date"
+                  value={eventDate}
+                  onChange={chooseDate}
+                  today={now?.today}
+                  getDay={(date) => publicDayState(date, agenda, now, { strict: true })}
+                  label={`Agenda de ${artist.name}`}
+                  accentColor={artist.color}
+                  placeholder="Escolha no calendário"
+                  invalid={Boolean(fieldErrors.date)}
+                  describedBy={fieldErrors.date ? 'date-error' : 'date-hint'}
+                  hint={agenda.declared
+                    ? 'Dias riscados ou hachurados não têm horário livre. Para hoje, +10%.'
+                    : 'O artista ainda não informou a agenda: ele confirma a data ao responder.'}
+                />
+                {fieldErrors.date
+                  ? <FieldError name="date" message={fieldErrors.date} />
+                  : <DateHint id="date-hint" state={dayState} sameDay={sameDay} />}
+              </div>
               <label className="contract-field">
                 <span>Horário de início</span>
-                <TimeInput name="time" required placeholder="Ex.: 20:30" {...errorProps('time', fieldErrors.time)} />
+                <TimeInput id="contract-time" name="time" required placeholder="Ex.: 20:30" {...errorProps('time', fieldErrors.time)} />
                 {fieldErrors.time
                   ? <FieldError name="time" message={fieldErrors.time} />
-                  : isTimeOfDay(draft.time) && <TimeHint time={draft.time} duration={draft.duration} />}
+                  : isTimeOfDay(draft.time) && (
+                    <>
+                      <TimeHint time={draft.time} duration={draft.duration} />
+                      {fits === false && dayState && (
+                        <small className="contract-field__warning">
+                          Fora dos horários livres do artista neste dia
+                          {dayState.free.length ? ` (${formatSlots(dayState.free)})` : ''}. Ele pode aceitar mesmo assim.
+                        </small>
+                      )}
+                    </>
+                  )}
               </label>
               <label className="contract-field">
                 <span>Convidados</span>
@@ -519,7 +641,7 @@ function Contract({ artist }) {
               <div className="contract-chips">
                 {hasOwnDurations
                   ? artist.setMinutes.map((minutes, index) => {
-                    const price = estimatePrice(artist, minutes);
+                    const price = estimatePrice(artist, minutes, { sameDay });
                     return (
                       <label key={minutes}>
                         <input type="radio" name="duration" value={minutes} defaultChecked={index === 0} />
@@ -579,7 +701,7 @@ function Contract({ artist }) {
           </div>
         </form>
 
-        <ProposalTicket artist={artist} draft={draft} />
+        <ProposalTicket artist={artist} draft={draft} sameDay={sameDay} />
       </div>
 
       <AnimatePresence>
@@ -588,6 +710,7 @@ function Contract({ artist }) {
             artist={artist}
             key="proposal-review"
             proposal={reviewData}
+            sameDay={Boolean(now && reviewData.date === now.today)}
             onClose={closeReview}
             onConfirm={confirmProposal}
             isSending={isSending}
