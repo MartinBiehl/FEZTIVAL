@@ -9,11 +9,21 @@ import {
   useSpring,
   useTransform,
 } from 'motion/react';
-import { Check, ChevronDown, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, X } from 'lucide-react';
 import ArtistCard from '../../components/ArtistCard/ArtistCard.jsx';
 import ArtistPreviewModal from '../../components/ArtistPreviewModal/ArtistPreviewModal.jsx';
+import DatePicker from '../../components/DatePicker/DatePicker.jsx';
+import useSaoPauloNow from '../../hooks/useSaoPauloNow.js';
+import {
+  dayInfo, fitsAt, formatDayLabel, formatMinute, isOpenStatus, toMinutes,
+} from '../../lib/availability.js';
+import { addDaysIso } from '../../lib/bookingDisplay.js';
+import { capitalize } from '../../lib/calendarDates.js';
 import { OPEN_ENDED_DURATION } from '../../lib/profileOptions.js';
+import { isTimeOfDay } from '../../lib/timeOfDay.js';
+import ExploreSearchBar from './ExploreSearchBar.jsx';
 import InkSquid from './InkSquid.jsx';
+import '../../components/Calendar/Calendar.css';
 import './Explore.css';
 
 /*
@@ -56,6 +66,27 @@ function priceMatches(artist, value) {
 
 const SORT_VALUES = ['recommended', 'price-low', 'price-high'];
 
+/* ?data= aceita "hoje" (link compartilhado continua valendo amanha) ou AAAA-MM-DD. */
+function readDateParam(value) {
+  if (value === 'hoje') return 'hoje';
+  return /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') ? value : '';
+}
+
+/*
+ * Situacao de um artista na data da busca. Com horario, ele precisa caber:
+ * o show mais curto que ele oferece (ou 1h) comecando naquela hora.
+ *   open     livre (inclusive parcialmente)
+ *   unknown  nao informou agenda -- vai para a secao separada
+ *   closed   ocupado, de folga ou fora do horario -- sai da lista
+ */
+function availabilityAt(artist, date, hour, now) {
+  const info = dayInfo(date, artist.agenda, now);
+  if (info.status === 'unknown') return { group: 'unknown', info };
+  if (!isOpenStatus(info.status)) return { group: 'closed', info };
+  if (hour && !fitsAt(date, hour, artist.setMinutes[0] ?? 60, artist.agenda, now)) return { group: 'closed', info };
+  return { group: 'open', info };
+}
+
 /* Busca sem acento e sem caixa: "musico" encontra "Músico". */
 function normalize(value) {
   return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR');
@@ -75,10 +106,12 @@ function readUrlState() {
     category: params.get('categoria') ?? '',
     filters: { price: list('preco'), city: list('cidade'), duration: list('duracao'), genre: list('genero') },
     sort: SORT_VALUES.includes(params.get('ordem')) ? params.get('ordem') : 'recommended',
+    date: readDateParam(params.get('data')),
+    hour: isTimeOfDay(params.get('hora')) ? params.get('hora') : '',
   };
 }
 
-function writeUrlState({ search, category, filters, sort }) {
+function writeUrlState({ search, category, filters, sort, date, hour }) {
   const params = new URLSearchParams();
   if (search.trim()) params.set('q', search.trim());
   if (category) params.set('categoria', category);
@@ -87,6 +120,8 @@ function writeUrlState({ search, category, filters, sort }) {
   if (filters.genre.length) params.set('genero', filters.genre.join(','));
   if (filters.duration.length) params.set('duracao', filters.duration.join(','));
   if (sort !== 'recommended') params.set('ordem', sort);
+  if (date) params.set('data', date);
+  if (date && hour) params.set('hora', hour);
   const query = params.toString();
   const url = `${window.location.pathname}${query ? `?${query}` : ''}`;
   if (url !== `${window.location.pathname}${window.location.search}`) {
@@ -257,6 +292,57 @@ function FilterGroupDisclosure({ group, isOpen, onChange, onToggle, selectedValu
   );
 }
 
+/*
+ * Grupo "Data" dos filtros: atalhos para hoje (+10%) e amanha, e o calendario
+ * para qualquer outro dia. Fica no topo, porque e o filtro que mais decide.
+ */
+function DateFilter({ date, activeDate, today, onChange, getDay, shouldReduceMotion }) {
+  const tomorrow = today ? addDaysIso(today, 1) : null;
+  const chips = [
+    { key: 'hoje', label: 'Disponível hoje', badge: '+10%', active: date === 'hoje', value: today },
+    { key: 'amanha', label: 'Amanhã', active: Boolean(tomorrow && activeDate === tomorrow), value: tomorrow },
+  ];
+  return (
+    <motion.div className="explore-date-filter" layout={!shouldReduceMotion}>
+      <span className="explore-date-filter__title">Data do evento</span>
+      <div className="explore-date-filter__chips">
+        {chips.map((chip) => (
+          <motion.button
+            key={chip.key}
+            type="button"
+            className={chip.active ? 'is-active' : ''}
+            aria-pressed={chip.active}
+            disabled={!chip.value}
+            onClick={() => onChange(chip.active ? '' : chip.value)}
+            whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
+          >
+            {chip.active && (
+              <motion.span
+                layoutId="explore-date-chip"
+                className="explore-date-filter__pill"
+                transition={shouldReduceMotion ? { duration: 0 } : filterCheckSpring}
+                aria-hidden="true"
+              />
+            )}
+            <span>{chip.label}</span>
+            {chip.badge && <b>{chip.badge}</b>}
+          </motion.button>
+        ))}
+      </div>
+      <DatePicker
+        value={activeDate ?? ''}
+        onChange={onChange}
+        today={today}
+        getDay={getDay}
+        label="Data do evento"
+        placeholder="Escolher outra data"
+        clearable
+        quickPicks={false}
+      />
+    </motion.div>
+  );
+}
+
 function Explore({ artists = [], genres = [] }) {
   const [search, setSearch] = useState('');
   // Valor do banco (dj, band, solo); vazio = todas.
@@ -267,8 +353,14 @@ function Explore({ artists = [], genres = [] }) {
   const [openFilterGroups, setOpenFilterGroups] = useState([]);
   const [urlRead, setUrlRead] = useState(false);
   const [selectedArtist, setSelectedArtist] = useState(null);
+  // Data da busca: '' (qualquer), 'hoje' ou AAAA-MM-DD; horario opcional.
+  const [date, setDate] = useState('');
+  const [hour, setHour] = useState('');
+  const [hourKey, setHourKey] = useState(0);
+  const now = useSaoPauloNow();
   const previewTriggerRef = useRef(null);
   const heroRef = useRef(null);
+  const resultsRef = useRef(null);
   const shouldReduceMotion = useReducedMotion();
   const pinkTargetX = useMotionValue(0.78);
   const pinkTargetY = useMotionValue(0.3);
@@ -283,7 +375,36 @@ function Explore({ artists = [], genres = [] }) {
   const blueTranslateX = useTransform(blueX, asPercentage);
   const blueTranslateY = useTransform(blueY, asPercentage);
 
-  const activeFilterCount = Object.values(filters).flat().length;
+  const activeDate = date === 'hoje' ? now?.today ?? null : date || null;
+  const isToday = Boolean(activeDate && now && activeDate === now.today);
+  const activeFilterCount = Object.values(filters).flat().length + (date ? 1 : 0);
+
+  /*
+   * Situacao de cada artista na data escolhida. "Hoje" so existe depois de
+   * montar (pagina estatica), entao antes disso a busca por data espera.
+   */
+  const availability = useMemo(() => {
+    if (!activeDate || !now) return null;
+    return new Map(artists.map((artist) => [artist.id, availabilityAt(artist, activeDate, hour, now)]));
+  }, [activeDate, artists, hour, now]);
+
+  /* Quem continua na lista com a data: livres e quem nao informou agenda. */
+  const eligible = useMemo(
+    () => (availability ? artists.filter((artist) => availability.get(artist.id).group !== 'closed') : artists),
+    [artists, availability],
+  );
+
+  /* Calendario da busca: quantos artistas estao livres em cada dia. */
+  const getSearchDay = useCallback((day) => {
+    if (!now) return {};
+    if (day < now.today) return { status: 'past', disabled: true };
+    const free = artists.filter((artist) => isOpenStatus(dayInfo(day, artist.agenda, now).status)).length;
+    return {
+      status: free ? 'available' : 'off',
+      label: free === 1 ? '1 artista livre' : `${free} artistas livres`,
+      badge: day === now.today && free ? '+10%' : null,
+    };
+  }, [artists, now]);
 
   /*
    * Categorias e contagens vem dos artistas reais. O banco tem 3 categorias
@@ -293,17 +414,18 @@ function Explore({ artists = [], genres = [] }) {
    */
   const categories = useMemo(() => {
     const counts = new Map();
-    for (const artist of artists) {
+    // Com data, as contagens sao de quem esta livre (ou sem agenda) no dia.
+    for (const artist of eligible) {
       const current = counts.get(artist.categoryValue) ?? { name: artist.category, count: 0 };
       counts.set(artist.categoryValue, { ...current, count: current.count + 1 });
     }
     return [
-      { value: '', name: 'Todos', count: artists.length },
+      { value: '', name: 'Todos', count: eligible.length },
       ...[...counts.entries()]
         .sort((a, b) => b[1].count - a[1].count || a[1].name.localeCompare(b[1].name, 'pt-BR'))
         .map(([value, { name, count }]) => ({ value, name, count })),
     ];
-  }, [artists]);
+  }, [eligible]);
 
   /*
    * Generos vem do catalogo do banco, nao de uma lista fixa. So entram os que
@@ -346,18 +468,22 @@ function Explore({ artists = [], genres = [] }) {
     setActiveCategory(state.category);
     setFilters(state.filters);
     setSort(state.sort);
+    setDate(state.date);
+    setHour(state.date ? state.hour : '');
+    setHourKey((key) => key + 1);
     setUrlRead(true);
   }, []);
 
   useEffect(() => {
     // Antes de ler a URL, o estado ainda e o padrao e apagaria os parametros.
     if (!urlRead) return;
-    writeUrlState({ search, category: activeCategory, filters, sort });
-  }, [activeCategory, filters, search, sort, urlRead]);
+    writeUrlState({ search, category: activeCategory, filters, sort, date, hour });
+  }, [activeCategory, date, filters, hour, search, sort, urlRead]);
 
-  const results = useMemo(() => {
+  /* Todos os filtros menos a data: base da lista e das datas sugeridas. */
+  const baseResults = useMemo(() => {
     const query = normalize(search.trim());
-    const filtered = artists.filter((artist) => {
+    return artists.filter((artist) => {
       const searchMatches = !query || [
         artist.name,
         artist.category,
@@ -376,6 +502,12 @@ function Explore({ artists = [], genres = [] }) {
       const cityMatches = !filters.city.length || filters.city.some((city) => (artist.cities ?? []).includes(city));
       return searchMatches && categoryMatches && durationMatches && genreMatches && priceFilterMatches && cityMatches;
     });
+  }, [activeCategory, artists, filters, search]);
+
+  const results = useMemo(() => {
+    const filtered = availability
+      ? baseResults.filter((artist) => availability.get(artist.id).group !== 'closed')
+      : baseResults;
 
     /*
      * "Recomendados" preserva a ordem que o servidor entregou -- embaralhada
@@ -395,7 +527,49 @@ function Explore({ artists = [], genres = [] }) {
     if (sort === 'price-low') return [...filtered].sort((a, b) => byPrice(a, b, 1));
     if (sort === 'price-high') return [...filtered].sort((a, b) => byPrice(a, b, -1));
     return filtered;
-  }, [activeCategory, artists, filters, search, sort]);
+  }, [availability, baseResults, sort]);
+
+  /* Com data: livres primeiro; quem nao informou agenda numa secao propria, no fim. */
+  const openResults = availability ? results.filter((artist) => availability.get(artist.id).group === 'open') : results;
+  const unknownResults = availability ? results.filter((artist) => availability.get(artist.id).group === 'unknown') : [];
+
+  /*
+   * Sem ninguem livre: sugere os dias proximos com mais gente livre, com os
+   * mesmos filtros (menos a data).
+   */
+  const nearbyDates = useMemo(() => {
+    if (!activeDate || !now || openResults.length) return [];
+    const options = [];
+    for (let offset = -3; offset <= 7; offset += 1) {
+      const day = addDaysIso(activeDate, offset);
+      if (day < now.today || day === activeDate) continue;
+      const count = baseResults.filter((artist) => availabilityAt(artist, day, hour, now).group === 'open').length;
+      if (count) options.push({ date: day, count });
+    }
+    return options.sort((a, b) => b.count - a.count || a.date.localeCompare(b.date)).slice(0, 4)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [activeDate, baseResults, hour, now, openResults.length]);
+
+  /* Data escolhida no calendario: hoje vira "hoje" na URL. */
+  function chooseDate(value) {
+    setDate(value && now && value === now.today ? 'hoje' : value);
+    if (!value) {
+      setHour('');
+      setHourKey((key) => key + 1);
+    }
+  }
+
+  function chooseHeroCity(value) {
+    setFilters((current) => ({ ...current, city: value ? [value] : [] }));
+  }
+
+  function goToResults() {
+    resultsRef.current?.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  const dateLabel = activeDate
+    ? (isToday ? 'hoje' : formatDayLabel(activeDate))
+    : null;
 
   function toggleFilter(group, value) {
     setFilters((current) => ({
@@ -427,6 +601,9 @@ function Explore({ artists = [], genres = [] }) {
     setSearch('');
     setActiveCategory('');
     setFilters(initialFilters);
+    setDate('');
+    setHour('');
+    setHourKey((key) => key + 1);
   }
 
   const openPreview = useCallback((artist, triggerElement) => {
@@ -468,19 +645,25 @@ function Explore({ artists = [], genres = [] }) {
         />
         <div className="page-container">
           <h1>Encontre o som<br /><span>do seu momento.</span></h1>
-          {/* Sem botao "Buscar": a lista ja filtra enquanto se digita. */}
-          <form className="explore-search" role="search" onSubmit={(event) => event.preventDefault()}>
-            <span aria-hidden="true">⌕</span>
-            <label className="sr-only" htmlFor="artist-search">Buscar artistas</label>
-            <input
-              id="artist-search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              type="search"
-              enterKeyHint="search"
-              placeholder="Busque por artista, gênero ou região"
-            />
-          </form>
+          {/*
+            Busca por data em destaque: quem organiza um evento comeca pela data.
+            Tudo filtra na hora; "Buscar" leva aos resultados.
+          */}
+          <ExploreSearchBar
+            search={search}
+            onSearch={setSearch}
+            date={activeDate ?? ''}
+            onDate={chooseDate}
+            hour={hour}
+            onHour={setHour}
+            hourKey={hourKey}
+            city={filters.city.length === 1 ? filters.city[0] : ''}
+            cities={filterGroups.find((group) => group.id === 'city')?.options.map((option) => option.value) ?? []}
+            onCity={chooseHeroCity}
+            today={now?.today}
+            getDay={getSearchDay}
+            onSubmit={goToResults}
+          />
           <div className="explore-suggestions">
             <span>Experimente:</span>
             {['DJ', 'MPB', 'Pagode', 'Rock'].map((suggestion) => (
@@ -496,7 +679,7 @@ function Explore({ artists = [], genres = [] }) {
         </div>
       </section>
 
-      <section className="explore-content page-container">
+      <section className="explore-content page-container" ref={resultsRef}>
         <div className="explore-categories" role="group" aria-label="Categorias de artistas">
           {categories.map((category) => (
             <button
@@ -513,10 +696,24 @@ function Explore({ artists = [], genres = [] }) {
 
         <div className="explore-toolbar">
           <div>
-            <strong>
-              {results.length === 1 ? '1 artista encontrado' : `${results.length} artistas encontrados`}
-            </strong>
-            <span>em Ivoti e região</span>
+            {activeDate && availability ? (
+              <>
+                <strong>
+                  {openResults.length === 1 ? '1 artista livre' : `${openResults.length} artistas livres`}
+                </strong>
+                <span>
+                  {dateLabel}{hour ? `, a partir das ${formatMinute(toMinutes(hour))}` : ''}
+                  {isToday && ' · valores com +10%'}
+                </span>
+              </>
+            ) : (
+              <>
+                <strong>
+                  {results.length === 1 ? '1 artista encontrado' : `${results.length} artistas encontrados`}
+                </strong>
+                <span>em Ivoti e região</span>
+              </>
+            )}
           </div>
           <button
             className="explore-mobile-filter"
@@ -558,6 +755,14 @@ function Explore({ artists = [], genres = [] }) {
                 <X size={20} strokeWidth={2.2} aria-hidden="true" />
               </button>
             </div>
+            <DateFilter
+              date={date}
+              activeDate={activeDate}
+              today={now?.today}
+              onChange={chooseDate}
+              getDay={getSearchDay}
+              shouldReduceMotion={shouldReduceMotion}
+            />
             {filterGroups.map((group) => (
               <FilterGroupDisclosure
                 group={group}
@@ -574,28 +779,60 @@ function Explore({ artists = [], genres = [] }) {
               type="button"
               onClick={() => setFiltersOpen(false)}
             >
-              {results.length === 1 ? 'Ver 1 resultado' : `Ver ${results.length} resultados`}
+              {openResults.length === 1 ? 'Ver 1 resultado' : `Ver ${openResults.length} resultados`}
             </button>
           </aside>
 
           <div>
-            {results.length ? (
+            {openResults.length > 0 && (
               <div className="explore-grid">
-                {results.map((artist) => (
+                {openResults.map((artist) => (
                   <ArtistCard
                     artist={artist}
                     key={artist.id}
                     onPreview={openPreview}
+                    availability={availability?.get(artist.id).info ?? null}
+                    isToday={isToday}
                   />
                 ))}
               </div>
-            ) : (
+            )}
+
+            {openResults.length === 0 && (
               <div className="explore-empty">
-                <span aria-hidden="true">♫</span>
-                <h2>Nenhum artista por aqui ainda.</h2>
-                <p>Tente remover algum filtro ou buscar por outro estilo.</p>
+                <span aria-hidden="true">{activeDate ? <CalendarDays size={30} /> : '♫'}</span>
+                <h2>{activeDate ? `Ninguém livre ${dateLabel === 'hoje' ? 'hoje' : `em ${dateLabel}`} com esses filtros.` : 'Nenhum artista por aqui ainda.'}</h2>
+                <p>
+                  {activeDate
+                    ? (nearbyDates.length ? 'Que tal um dia perto? Estes têm artistas livres:' : 'Tente outra data ou remova algum filtro.')
+                    : 'Tente remover algum filtro ou buscar por outro estilo.'}
+                </p>
+                {nearbyDates.length > 0 && (
+                  <div className="explore-empty__dates">
+                    {nearbyDates.map((option) => (
+                      <button key={option.date} type="button" onClick={() => chooseDate(option.date)}>
+                        <strong>{capitalize(formatDayLabel(option.date, { month: 'short' }))}</strong>
+                        <span>{option.count === 1 ? '1 livre' : `${option.count} livres`}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <button type="button" onClick={clearAll}>Ver todos os artistas</button>
               </div>
+            )}
+
+            {unknownResults.length > 0 && (
+              <section className="explore-unknown" aria-labelledby="explore-unknown-title">
+                <div className="explore-unknown__heading">
+                  <h2 id="explore-unknown-title">Agenda não informada</h2>
+                  <p>Estes artistas ainda não marcaram a agenda. Pergunte pela data na proposta.</p>
+                </div>
+                <div className="explore-grid">
+                  {unknownResults.map((artist) => (
+                    <ArtistCard artist={artist} key={artist.id} onPreview={openPreview} isToday={isToday} />
+                  ))}
+                </div>
+              </section>
             )}
           </div>
         </div>
@@ -605,6 +842,7 @@ function Explore({ artists = [], genres = [] }) {
         {selectedArtist && (
           <ArtistPreviewModal
             artist={selectedArtist}
+            date={activeDate}
             key={selectedArtist.id}
             onClose={closePreview}
             returnFocusRef={previewTriggerRef}

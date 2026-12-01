@@ -2,12 +2,18 @@ import { motion, useReducedMotion } from 'motion/react';
 import {
   NO_RATING_LABEL, formatPrice, formatRating, formatReviewCount, hasRating, priceLabel,
 } from '../../lib/artistDisplay.js';
+import AvailabilityBadge from '../AvailabilityBadge/AvailabilityBadge.jsx';
+import { applySameDaySurcharge, formatMoney } from '../../lib/bookingDisplay.js';
 import './ArtistCard.css';
 
 /* Generos visiveis no cartao; o resto vira "+N" para nao quebrar a altura. */
 const VISIBLE_GENRES = 2;
 
-function ArtistCard({ artist, featured = false, onPreview }) {
+/*
+ * availability: resultado de dayInfo para a data da busca (so com data ativa).
+ * isToday: a data da busca e hoje -- o preco mostrado ja leva os +10%.
+ */
+function ArtistCard({ artist, featured = false, onPreview, availability = null, isToday = false }) {
   const shouldReduceMotion = useReducedMotion();
   const visibleGenres = artist.genres.slice(0, VISIBLE_GENRES);
   const hiddenGenres = artist.genres.length - visibleGenres.length;
@@ -53,10 +59,13 @@ function ArtistCard({ artist, featured = false, onPreview }) {
             {hiddenGenres > 0 && <li aria-label={`e mais ${hiddenGenres}`}>+{hiddenGenres}</li>}
           </ul>
         )}
+        <AvailabilityBadge info={availability} isToday={isToday} className="artist-result-card__available" />
         <div className="artist-result-card__footer">
           <div>
-            <span>{priceLabel(artist)}</span>
-            <strong>{formatPrice(artist)}</strong>
+            <span>{isToday && artist.price != null ? 'Hoje, a partir de' : priceLabel(artist)}</span>
+            <strong>
+              {isToday && artist.price != null ? formatMoney(applySameDaySurcharge(artist.price)) : formatPrice(artist)}
+            </strong>
           </div>
           <div className="artist-result-card__rating">
             {hasRating(artist) ? (
