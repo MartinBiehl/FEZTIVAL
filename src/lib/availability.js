@@ -127,18 +127,41 @@ export function windowFor(date, agenda) {
   return routine ? toWindow(routine.open, routine.close) : null;
 }
 
+/* "6h+" nao tem fim definido: para a agenda, conta como 8h a partir do inicio. */
+const OPEN_ENDED_BLOCK_MINUTES = 8 * 60;
+
+/* Duracao que a reserva ocupa na agenda. */
+function occupiedMinutes(duration) {
+  const minutes = Number(duration) || 0;
+  if (minutes >= OPEN_ENDED_DURATION) return OPEN_ENDED_BLOCK_MINUTES;
+  return Math.max(minutes, MIN_FREE_SLOT_MINUTES);
+}
+
 /*
  * Intervalo ocupado por uma reserva, em minutos relativos a 00h de `date`,
  * ja com a folga. Sem horario, ocupa o dia da reserva inteiro (e a noite).
- * "6h+" nao tem fim definido: ocupa ate o fim do dia seguinte.
  */
 function busyInterval(booking, date) {
   const offset = daysBetween(date, booking.date) * DAY;
   const start = toMinutes(booking.time);
   if (start == null) return [offset, offset + 2 * DAY];
-  const duration = Number(booking.duration) || 0;
-  const end = duration >= OPEN_ENDED_DURATION ? offset + 2 * DAY : offset + start + duration;
+  const end = offset + start + occupiedMinutes(booking.duration);
   return [offset + start - BOOKING_BUFFER_MINUTES, end + BOOKING_BUFFER_MINUTES];
+}
+
+/*
+ * SERVIDOR. A reserva `candidate` ({ date, time, duration }) choca com algum
+ * show ja aceito ou confirmado? A folga de deslocamento conta de um lado so
+ * (a do show existente), para dois shows ficarem a 1h um do outro.
+ */
+export function conflictsWithBookings(candidate, bookings) {
+  const start = toMinutes(candidate.time);
+  if (start == null) return false;
+  const end = start + occupiedMinutes(candidate.duration);
+  return bookings.some((booking) => {
+    const [busyStart, busyEnd] = busyInterval(booking, candidate.date);
+    return start < busyEnd && end > busyStart;
+  });
 }
 
 /* Janela menos os intervalos ocupados; so sobram faixas que comportam um show. */
@@ -283,4 +306,39 @@ export function formatRelativeDay(iso, today, options) {
   if (today && iso === today) return 'Hoje';
   if (today && iso === addDaysIso(today, 1)) return 'Amanhã';
   return formatDayLabel(iso, options);
+}
+
+/* Faixas livres em texto: "21h às 3h do dia seguinte e 23h às 2h". */
+export function formatSlots(slots) {
+  return slots.map(formatSlot).join(' e ');
+}
+
+/*
+ * Estado de um dia no contrato do componente Calendar, para quem contrata
+ * (perfil, busca, proposta). `strict` desabilita os dias em que a proposta
+ * seria recusada pelo servidor: folga declarada, agenda cheia, encerrado e
+ * passado. Dia fora da rotina continua escolhivel (o artista decide), mas
+ * aparece riscado.
+ */
+export function publicDayState(date, agenda, now, { strict = false } = {}) {
+  const info = dayInfo(date, agenda, now);
+  const dayOff = Boolean(agenda?.exceptions?.[date]?.off);
+  const open = isOpenStatus(info.status);
+  const labels = {
+    available: `Livre: ${formatSlots(info.free)}`,
+    partial: `Parcialmente livre: ${formatSlots(info.free)}`,
+    booked: 'Agenda cheia',
+    off: dayOff ? 'Folga do artista' : 'Fora dos dias de show',
+    late: 'Encerrado para hoje',
+    unknown: null,
+    past: 'Data passada',
+  };
+  const blocked = info.status === 'past'
+    || (strict && (dayOff || info.status === 'booked' || info.status === 'late'));
+  return {
+    ...info,
+    label: labels[info.status],
+    disabled: blocked,
+    badge: open && now && date === now.today ? '+10%' : null,
+  };
 }

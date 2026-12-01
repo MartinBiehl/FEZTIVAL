@@ -3,7 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from './auth.js';
 import { query, queryOne, transaction } from './db.js';
-import { joinEventLocation, todayIso } from './bookingDisplay.js';
+import { addDaysIso, applySameDaySurcharge, joinEventLocation, todayIso } from './bookingDisplay.js';
+import {
+  buildAgenda, conflictsWithBookings, LEAD_MINUTES, minutesUntil, nowInSaoPaulo, toMinutes, windowFor,
+} from './availability.js';
+import { revalidateArtistPages } from './revalidateArtist.js';
 import { normalizePhone } from './phone.js';
 import { SERVICE_DURATIONS } from './profileOptions.js';
 import { isTimeOfDay } from './timeOfDay.js';
@@ -61,6 +65,43 @@ function isBookableDate(value) {
   return value >= todayIso();
 }
 
+/*
+ * Agenda do artista em volta de `date`: rotina, excecoes da vespera e do dia
+ * (a noite anterior pode cobrir um inicio de madrugada) e os shows aceitos ou
+ * confirmados de `date - 1` a `date + 1`. `exceptBookingId` deixa de fora a
+ * propria reserva no aceite. Recebe o executor (query ou tx.query).
+ */
+async function loadAgendaAround(run, artistId, date, exceptBookingId = null) {
+  const from = addDaysIso(date, -1);
+  const until = addDaysIso(date, 1);
+  const [weeklyRows, exceptionRows, bookingRows] = await Promise.all([
+    run('select weekday, is_available, opens_at, closes_at from artist_weekly_hours where artist_id = $1', [artistId]),
+    run(
+      `select date, is_available, opens_at, closes_at from availability
+        where artist_id = $1 and date between $2 and $3`,
+      [artistId, from, date],
+    ),
+    run(
+      `select event_date as date, event_time as time, duration_minutes as duration from bookings
+        where artist_id = $1 and status in ('accepted', 'confirmed')
+          and event_date between $2 and $3 and ($4::uuid is null or id <> $4::uuid)`,
+      [artistId, from, until, exceptBookingId],
+    ),
+  ]);
+  return { agenda: buildAgenda(weeklyRows, exceptionRows), bookings: bookingRows };
+}
+
+/*
+ * Dia que o artista marcou como folga. Um inicio de madrugada (sabado 1h) ainda
+ * vale se a janela da noite anterior (sexta 21h as 3h) cobre esse horario.
+ */
+function isDayOff(agenda, date, time) {
+  if (!agenda.exceptions[date]?.off) return false;
+  const previous = windowFor(addDaysIso(date, -1), agenda);
+  const start = toMinutes(time) + 24 * 60;
+  return !(previous && previous.open <= start && start < previous.close);
+}
+
 function refreshPrivateAreas() {
   revalidatePath('/painel');
   revalidatePath('/minhas-reservas');
@@ -92,6 +133,20 @@ async function createBookingUnguarded(formData) {
     return { error: 'Escolha uma data válida, a partir de hoje.' };
   }
   if (!isTimeOfDay(time)) return { error: 'Informe o horário do evento, entre 00:00 e 23:59.' };
+  /*
+   * Antecedencia minima de 3h, contada no fuso de Sao Paulo e atravessando a
+   * meia-noite: as 23h, um show a 1h de amanha tambem esta perto demais.
+   */
+  const now = nowInSaoPaulo();
+  const sameDay = date === now.today;
+  if (minutesUntil(date, time, now) < LEAD_MINUTES) {
+    return {
+      field: 'time',
+      error: sameDay
+        ? 'Para hoje, o show precisa começar daqui a pelo menos 3 horas.'
+        : 'O show precisa começar daqui a pelo menos 3 horas.',
+    };
+  }
   if (address.length < 3 || address.length > 120) return { error: 'Informe o endereço do evento.' };
   if (city.length < 2 || city.length > 60) return { error: 'Informe a cidade do evento.' };
   if (venueName.length > 80) return { error: 'O nome do local pode ter até 80 caracteres.' };
@@ -116,6 +171,15 @@ async function createBookingUnguarded(formData) {
    * Com duracoes proprias, so valem as do artista: antes qualquer numero
    * passava (ex.: 99999 minutos) e ia para a proposta com o preco base.
    */
+  /*
+   * Agenda: folga declarada e choque com show aceito barram a proposta. Fora
+   * da janela da rotina, nao -- o artista pode aceitar mesmo assim, e o
+   * formulario ja avisa. Artista sem agenda declarada nao e checado.
+   */
+  const around = await loadAgendaAround(query, artist.id, date);
+  if (around.agenda.declared && isDayOff(around.agenda, date, time)) {
+    return { field: 'date', error: 'O artista não está disponível nesta data. Escolha outro dia.' };
+  }
   const ownDurations = artist.services.map((item) => item.duration_minutes).filter((value) => value != null);
   const allowedDurations = ownDurations.length > 0 ? ownDurations : SERVICE_DURATIONS;
   if (!allowedDurations.includes(duration)) {
@@ -139,7 +203,13 @@ async function createBookingUnguarded(formData) {
    * "Sob consulta" esconde o preco inicial, como em artistQueries.js.
    */
   const basePrice = artist.price_on_request ? null : artist.base_price;
-  const estimate = service?.price ?? basePrice ?? null;
+  const listPrice = service?.price ?? basePrice ?? null;
+  // Proposta para hoje: +10%, que fica com o artista (ver AGENTS.md, "Agenda").
+  const estimate = sameDay ? applySameDaySurcharge(listPrice) : listPrice;
+
+  if (conflictsWithBookings({ date, time, duration }, around.bookings)) {
+    return { field: 'time', error: 'Esse horário já está ocupado na agenda do artista. Escolha outro horário.' };
+  }
 
   try {
     await transaction(async (tx) => {
@@ -150,10 +220,10 @@ async function createBookingUnguarded(formData) {
       await tx.query(
         `insert into bookings (
            client_id, artist_id, service_id, duration_minutes, event_date, event_time,
-           event_location, event_type, guest_count, sound_structure, message, agreed_price, status
-         ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'pending')`,
+           event_location, event_type, guest_count, sound_structure, message, agreed_price, same_day, status
+         ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'pending')`,
         [user.id, artist.id, service?.id ?? null, Number.isInteger(duration) && duration > 0 ? duration : null,
-          date, time, location, eventType, guestCount, soundStructure, message || null, estimate],
+          date, time, location, eventType, guestCount, soundStructure, message || null, estimate, sameDay],
       );
     });
   } catch (error) {
@@ -204,8 +274,30 @@ async function updateBookingStatusUnguarded(_prevState, formData) {
 
   let updated;
   try {
-    // Valores nulos mantem o que ja esta gravado: so o aceite os define.
-    updated = await queryOne(
+    updated = await transaction(async (tx) => {
+      /*
+       * Aceitar ou confirmar ocupa um horario da agenda. Trava o artista
+       * (for update) para dois aceites simultaneos nao passarem juntos, e
+       * recusa se outro show aceito ou confirmado ja ocupa o horario.
+       */
+      if (status === 'accepted' || status === 'confirmed') {
+        const booking = await tx.queryOne(
+          `select b.artist_id, b.event_date, b.event_time, b.duration_minutes
+             from bookings b join artists a on a.id = b.artist_id
+            where b.id = $1 and a.profile_id = $2
+            for update of a`,
+          [bookingId, user.id],
+        );
+        if (booking) {
+          const around = await loadAgendaAround(tx.query, booking.artist_id, booking.event_date, bookingId);
+          const candidate = {
+            date: booking.event_date, time: booking.event_time, duration: booking.duration_minutes,
+          };
+          if (conflictsWithBookings(candidate, around.bookings)) return { conflict: true };
+        }
+      }
+      // Valores nulos mantem o que ja esta gravado: so o aceite os define.
+      return tx.queryOne(
       `update bookings b
           set status = $3::booking_status,
               agreed_price = coalesce($4::numeric, b.agreed_price),
@@ -219,9 +311,10 @@ async function updateBookingStatusUnguarded(_prevState, formData) {
               and $3::booking_status in ('accepted', 'declined', 'confirmed', 'completed', 'cancelled')
             )
           )
-        returning b.id`,
+        returning b.id, (select a.slug from artists a where a.id = b.artist_id) as artist_slug`,
       [bookingId, user.id, status, ...amounts],
-    );
+      );
+    });
   } catch (error) {
     // check_violation: transicao ilegal ou valor congelado (triggers do banco).
     if (error.code === '23514') return { error: 'Esta mudança não é permitida no estado atual da reserva.' };
@@ -229,10 +322,15 @@ async function updateBookingStatusUnguarded(_prevState, formData) {
     return { error: 'Não foi possível atualizar a reserva. Tente novamente.' };
   }
 
+  if (updated?.conflict) {
+    return { error: 'Você já tem um show aceito nesse horário. Recuse esta proposta ou cancele o outro show.' };
+  }
   // Sem linha afetada: reserva alheia ou papel errado.
   if (!updated) return { error: 'Você não pode alterar esta reserva.' };
 
   refreshPrivateAreas();
+  // Aceite, confirmacao e cancelamento mudam a agenda publica do artista.
+  revalidateArtistPages(updated.artist_slug);
   return { ok: true };
 }
 

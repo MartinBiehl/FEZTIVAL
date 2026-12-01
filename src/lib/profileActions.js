@@ -8,6 +8,7 @@ import { MAX_GALLERY_PHOTOS, objectPathFromUrl, publicUrl } from './artistMedia.
 import { deleteArtistImage, saveArtistImage } from './mediaStorage.js';
 import { INFRASTRUCTURE_STATUSES, SERVICE_DURATIONS } from './profileOptions.js';
 import { isTimeOfDay } from './timeOfDay.js';
+import { revalidateArtistPages } from './revalidateArtist.js';
 
 /*
  * Erro inesperado (banco fora do ar, disco cheio...) dentro de uma Server
@@ -310,14 +311,6 @@ async function saveArtistProfileUnguarded(_prevState, formData) {
   return { ok: true, isPublished: input.artist.is_published, slug: artist.slug };
 }
 
-/* Perfil, formulario de proposta, catalogo e painel saem do cache. */
-function revalidateArtistPages(slug) {
-  revalidatePath(`/artista/${slug}`);
-  revalidatePath(`/reservar/${slug}`);
-  revalidatePath('/explorar');
-  revalidatePath('/painel');
-  revalidatePath('/painel/perfil');
-}
 
 /*
  * Imagens: o navegador reduz a foto (prepareImage) e a envia aqui, num
