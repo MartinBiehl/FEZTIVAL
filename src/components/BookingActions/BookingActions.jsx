@@ -89,11 +89,27 @@ export function BookingStatusActions({ booking, side, contextLabel }) {
       </div>
       {needsPrice && (
         <small className="booking-actions__hint">
+          {booking.sameDay && (
+            <>Proposta para hoje: o valor sugerido já inclui +10% pelo mesmo dia, que fica com você. </>
+          )}
           Ao aceitar, o valor fica fixo. A comissão da Feztival é de 5%.
         </small>
       )}
       {state?.error && <p className="booking-actions__error" role="alert">{state.error}</p>}
     </form>
+  );
+}
+
+/*
+ * Selo das reservas pedidas para o proprio dia: o valor leva +10%, que fica
+ * com o artista (bookings.same_day).
+ */
+export function SameDayBadge({ booking }) {
+  if (!booking.sameDay) return null;
+  return (
+    <span className="same-day-badge" title="Pedida para o mesmo dia: o valor inclui +10%">
+      Mesmo dia · +10%
+    </span>
   );
 }
 

@@ -119,6 +119,13 @@
   justify-content: space-between;
 }
 
+.dashboard-panel__link {
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .dashboard-panel__heading .eyebrow {
   margin-bottom: 0.35rem;
 }
@@ -171,6 +178,14 @@
 .dashboard-proposals__main strong,
 .dashboard-proposals article > b {
   font-size: 0.78rem;
+}
+
+/* Valor com o selo "Mesmo dia" embaixo, quando houver. */
+.dashboard-proposals__price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
 }
 
 .dashboard-status {
