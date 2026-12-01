@@ -1,0 +1,293 @@
+.profile-agenda__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.profile-agenda__heading h2 {
+  margin-bottom: 0.35rem;
+}
+
+.profile-agenda__heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.profile-agenda__routine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-agenda__routine li {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: var(--font-numeric);
+  font-size: 0.68rem;
+}
+
+.profile-agenda__routine b {
+  color: var(--ink);
+}
+
+.profile-agenda__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(15rem, 1fr);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.profile-agenda__calendar .calendar {
+  --calendar-cell: 3rem;
+}
+
+.profile-agenda__calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+}
+
+.profile-agenda__placeholder {
+  min-height: 22rem;
+  border-radius: 16px;
+  background: linear-gradient(90deg, var(--surface-elevated) 0%, var(--background) 50%, var(--surface-elevated) 100%);
+  background-size: 200% 100%;
+  animation: profile-agenda-shimmer 1.4s ease-in-out infinite;
+  opacity: 0.6;
+}
+
+@keyframes profile-agenda-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+.profile-agenda__detail {
+  position: relative;
+  min-height: 16rem;
+}
+
+.profile-agenda__card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.35rem;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+}
+
+.profile-agenda__card--empty {
+  justify-content: center;
+  background: var(--ink);
+  color: white;
+}
+
+.profile-agenda__card--empty svg {
+  color: var(--artist-color, var(--yellow));
+}
+
+.profile-agenda__card--empty strong {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.profile-agenda__card--empty p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.profile-agenda__card--available,
+.profile-agenda__card--partial {
+  border-color: color-mix(in srgb, var(--artist-color, var(--cyan)) 55%, transparent);
+  background: linear-gradient(160deg,
+    color-mix(in srgb, var(--artist-color, var(--cyan)) 14%, var(--surface)) 0%,
+    var(--surface) 70%);
+}
+
+.profile-agenda__card h3 {
+  margin: 0;
+  font-family: 'Syne', sans-serif;
+  font-size: 1.25rem;
+  line-height: 1.15;
+}
+
+.profile-agenda__status {
+  width: fit-content;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+.profile-agenda__status--available,
+.profile-agenda__status--partial {
+  background: color-mix(in srgb, var(--artist-color, var(--cyan)) 35%, white);
+}
+
+.profile-agenda__card--available .profile-agenda__status,
+.profile-agenda__card--partial .profile-agenda__status {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.profile-agenda__slots {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-agenda__slots li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-numeric);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.profile-agenda__note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.profile-agenda__note svg {
+  vertical-align: -2px;
+}
+
+.profile-agenda__note--today {
+  padding: 0.65rem 0.75rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--yellow) 40%, white);
+  color: var(--ink);
+}
+
+.profile-agenda__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: auto;
+  padding: 0.85rem 1rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: white;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.profile-agenda__cta:hover {
+  box-shadow: 0 14px 30px -18px rgba(17, 17, 17, 0.8);
+  transform: translateY(-2px);
+}
+
+.profile-agenda__cta svg {
+  transition: transform 0.18s ease;
+}
+
+.profile-agenda__cta:hover svg {
+  transform: translateX(3px);
+}
+
+.profile-agenda__cta--ghost {
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+}
+
+.profile-agenda__suggest {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.profile-agenda__suggest:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* Bloco de proximas datas na lateral de reserva. */
+.profile-booking .next-free-dates {
+  margin: 0.25rem 0 0.5rem;
+}
+
+@media (max-width: 1100px) {
+  .profile-agenda__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profile-agenda__detail {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .profile-agenda__calendar {
+    padding: 0.9rem;
+  }
+
+  .profile-agenda__placeholder {
+    min-height: 19rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-agenda__placeholder {
+    animation: none;
+  }
+}
+
+/* Atalho do hero (fundo escuro) para a secao Agenda. */
+.profile-hero__agenda-link {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 1rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.78rem;
+  text-decoration: none;
+  transition: border-color 0.18s ease, color 0.18s ease;
+}
+
+.profile-hero__agenda-link b {
+  color: var(--artist-color, var(--yellow));
+}
+
+.profile-hero__agenda-link:hover {
+  border-color: white;
+  color: white;
+}
