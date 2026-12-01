@@ -3,22 +3,18 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, CalendarX2, Clock3, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarX2, Sparkles } from 'lucide-react';
 import Calendar from '../../components/Calendar/Calendar.jsx';
 import {
-  AGENDA_HORIZON_DAYS, DAY_STATUS_LABEL, formatDayLabel, formatSlot, isOpenStatus, nextOpenDates,
+  AGENDA_HORIZON_DAYS, DAY_STATUS_LABEL, formatDayLabel, isOpenStatus, nextOpenDates,
   publicDayState,
 } from '../../lib/availability.js';
-import { addDaysIso, applySameDaySurcharge, formatMoney } from '../../lib/bookingDisplay.js';
+import { addDaysIso } from '../../lib/bookingDisplay.js';
+import DayTimeline from './DayTimeline.jsx';
 import { addMonths, capitalize, monthOf } from '../../lib/calendarDates.js';
 import './ProfileAgenda.css';
 
 const SPRING = { type: 'spring', stiffness: 260, damping: 26 };
-
-/* "Pedir proposta para sáb, 12/12" */
-function shortDate(iso) {
-  return `${formatDayLabel(iso, { month: undefined }).split(',')[0]}, ${iso.slice(8)}/${iso.slice(5, 7)}`;
-}
 
 /*
  * Agenda do perfil publico: calendario com os dias livres e, para o dia
@@ -40,6 +36,8 @@ export default function ProfileAgenda({ artist, now, selected, onSelect }) {
   const info = selected && now ? publicDayState(selected, agenda, now) : null;
   const isToday = Boolean(now && selected === now.today);
   const open = info && isOpenStatus(info.status);
+  // Com janela no dia (livre, cheio ou encerrado), a agenda do dia aparece hora a hora.
+  const hasTimeline = info && ['available', 'partial', 'booked', 'late'].includes(info.status);
   const alternative = info && !open && now
     ? nextOpenDates(agenda, { today: selected > now.today ? selected : now.today, minutes: selected > now.today ? 0 : now.minutes }, 1)[0]
     : null;
@@ -108,38 +106,28 @@ export default function ProfileAgenda({ artist, now, selected, onSelect }) {
                 )}
               </motion.div>
             ) : (
-              <motion.div key={selected} className={`profile-agenda__card profile-agenda__card--${info.status}`} {...panelMotion}>
-                <span className={`profile-agenda__status profile-agenda__status--${info.status}`}>
-                  {isToday && open ? 'Hoje · +10%' : (info.label?.split(':')[0] ?? DAY_STATUS_LABEL[info.status])}
-                </span>
-                <h3>{capitalize(formatDayLabel(selected, { weekday: 'long' }))}</h3>
-
-                {open && (
-                  <>
-                    <ul className="profile-agenda__slots">
-                      {info.free.map((slot) => (
-                        <li key={slot.join('-')}><Clock3 size={15} aria-hidden="true" /> Livre das {formatSlot(slot)}</li>
-                      ))}
-                    </ul>
-                    {info.status === 'partial' && (
-                      <p className="profile-agenda__note">Parte do dia já está reservada; os horários acima continuam livres.</p>
-                    )}
-                    {isToday && (
-                      <p className="profile-agenda__note profile-agenda__note--today">
-                        Proposta para hoje tem acréscimo de 10%
-                        {artist.price != null && <> — a partir de <b>{formatMoney(applySameDaySurcharge(artist.price))}</b></>}.
-                        O show precisa começar daqui a pelo menos 3 horas.
-                      </p>
-                    )}
-                    <Link className="profile-agenda__cta" href={`/reservar/${artist.slug}?data=${selected}`}>
-                      Pedir proposta para {isToday ? 'hoje' : shortDate(selected)}
-                      <ArrowRight size={17} aria-hidden="true" />
-                    </Link>
-                  </>
+              <motion.div
+                key={selected}
+                className={`profile-agenda__card profile-agenda__card--${info.status}${hasTimeline ? ' profile-agenda__card--timeline' : ''}`}
+                {...panelMotion}
+              >
+                <div className="profile-agenda__card-head">
+                  <h3>{capitalize(formatDayLabel(selected, { weekday: 'long' }))}</h3>
+                  <span className={`profile-agenda__status profile-agenda__status--${info.status}`}>
+                    {isToday && open ? 'Hoje · +10%' : (info.label?.split(':')[0] ?? DAY_STATUS_LABEL[info.status])}
+                  </span>
+                </div>
+                {isToday && open && (
+                  <p className="profile-agenda__note profile-agenda__note--today">
+                    Para hoje: +10% no valor e início com pelo menos 3 horas de antecedência.
+                  </p>
                 )}
+
+                {hasTimeline && <DayTimeline key={selected} artist={artist} date={selected} now={now} />}
 
                 {!open && (
                   <>
+                    {!hasTimeline && (
                     <p className="profile-agenda__note">
                       <CalendarX2 size={15} aria-hidden="true" />{' '}
                       {{
@@ -152,6 +140,7 @@ export default function ProfileAgenda({ artist, now, selected, onSelect }) {
                         unknown: 'O artista não informou a agenda deste dia.',
                       }[info.status]}
                     </p>
+                    )}
                     {info.status === 'off' && !artist.agenda.exceptions?.[selected]?.off && (
                       <Link className="profile-agenda__cta profile-agenda__cta--ghost" href={`/reservar/${artist.slug}?data=${selected}`}>
                         Pedir proposta mesmo assim <ArrowRight size={17} aria-hidden="true" />

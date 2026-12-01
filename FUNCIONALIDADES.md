@@ -27,13 +27,13 @@ deliberadamente "conhecer a empresa" de "usar o marketplace".
 Lista os artistas publicados, lendo do banco em Server Component.
 
 **Busca em destaque por data** — no topo da página, uma barra com **O quê · Quando ·
-Horário · Onde**. Escolhida a data, a lista mostra só quem está livre naquele dia (e, com
+Horário · Onde**. A grade só é filtrada ao clicar em "Buscar". Escolhida a data, a lista mostra só quem está livre naquele dia (e, com
 horário, quem comporta um show começando naquela hora), cada cartão com o selo da faixa
 livre ("Livre · 21h–3h"). Quem ainda não informou agenda aparece numa seção separada no
 fim, "Agenda não informada". Sem ninguém livre, a página sugere os dias próximos com mais
 artistas livres. A data fica no endereço (`?data=`, inclusive `?data=hoje`).
 
-**Disponível hoje (+10%)** — atalho no filtro "Data do evento" e no calendário da busca.
+**Disponível hoje (+10%)** — botão em destaque no topo dos filtros (e atalho no calendário da busca).
 Os preços dos cartões já aparecem com o acréscimo de 10% do mesmo dia.
 
 **Busca textual** — campo "O quê" que casa, sem diferenciar acento ou caixa, com:
@@ -46,7 +46,7 @@ contagem real de artistas em cada uma, calculada a partir do banco.
 
 | Filtro | Opções |
 |---|---|
-| Data do evento | Disponível hoje (+10%), Amanhã ou qualquer data do calendário |
+| Data do evento | Amanhã, o próximo sábado ou qualquer data do calendário |
 | Preço | Até R$ 1.000, R$ 1.000 a 2.000, R$ 2.000 a 3.000, Acima de R$ 3.000, Sob consulta |
 | Cidade do evento | cidade base do artista e cidades que ele atende |
 | Tempo de set | Até 1h, 1h a 2h, 2h a 3h, Mais de 3h, 6h+ |
@@ -75,10 +75,10 @@ Página completa, prerenderizada como HTML estático para ser indexável. Seçõ
 | Seção | Conteúdo |
 |---|---|
 | **Sobre** | Biografia escrita pelo artista e gêneros |
-| **Agenda** | Calendário com os dias livres, parcialmente livres, cheios e sem show; ao escolher um dia, as faixas de horário livres e o botão "Pedir proposta para" aquele dia. Mostra também a rotina semanal. Só faixas livres são públicas: os shows marcados ficam em sigilo |
+| **Agenda** | Calendário com os dias livres, parcialmente livres, cheios e sem show; ao escolher um dia, a duração do show e a grade de horários de início (os indisponíveis aparecem apagados). Quem contrata marca o início, vê o período do show e o valor, e vai à proposta com data, horário e duração preenchidos. Mostra também a rotina semanal. Só faixas livres são públicas: os shows marcados ficam em sigilo |
 | **Fotos** | Galeria enviada pelo artista, com lightbox navegável |
 | **Serviços** | Pacotes ofertados, com preço e duração |
-| **Mais informações** | Formas de pagamento, tipos de local atendidos, área de atuação e infraestrutura (o que leva, negocia ou exige) |
+| **Mais informações** | Formas de pagamento, tipos de local atendidos, área de atuação, infraestrutura (o que leva, negocia ou exige) e horários |
 
 A lateral de reserva mostra as **próximas datas livres** como atalhos para a proposta, e o
 topo do perfil, a próxima data livre.

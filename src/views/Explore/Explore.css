@@ -713,78 +713,90 @@
   }
 }
 
-/* Grupo "Data do evento" no topo dos filtros. */
-.explore-date-filter {
-  display: grid;
-  gap: 0.6rem;
-  margin-bottom: 0.9rem;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-}
-
-.explore-date-filter__title {
-  font-size: 0.78rem;
-  font-weight: 800;
-}
-
-.explore-date-filter__chips {
+/* "Disponivel hoje": atalho em destaque no topo dos filtros. */
+.explore-today {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.explore-date-filter__chips button {
-  position: relative;
-  display: inline-flex;
+  width: 100%;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: transparent;
+  gap: 0.6rem;
+  margin-bottom: 0.4rem;
+  padding: 0.75rem 0.9rem;
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  border-radius: 14px;
+  background: var(--yellow);
   color: var(--ink);
-  font-size: 0.74rem;
+  font-size: 0.82rem;
   font-weight: 800;
+  text-align: left;
   cursor: pointer;
-  transition: color 0.18s ease, border-color 0.18s ease;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.explore-date-filter__chips button > :not(.explore-date-filter__pill) {
-  position: relative;
-  z-index: 1;
+.explore-today:hover:not(:disabled) {
+  box-shadow: 0 10px 24px -14px rgba(17, 17, 17, 0.7);
 }
 
-.explore-date-filter__chips button.is-active {
-  border-color: var(--ink);
+.explore-today:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.explore-today:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.explore-today__icon {
+  display: inline-grid;
+  flex: none;
+  color: var(--orange);
+}
+
+.explore-today__burst {
+  display: block;
+}
+
+.explore-today__label {
+  flex: 1;
+}
+
+.explore-today b {
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--yellow);
+  font-size: 0.66rem;
+}
+
+.explore-today.is-active {
+  background: var(--ink);
   color: white;
 }
 
-.explore-date-filter__chips button:disabled {
-  cursor: default;
-  opacity: 0.5;
+.explore-today.is-active .explore-today__icon {
+  color: var(--yellow);
 }
 
-.explore-date-filter__chips b {
-  padding: 0.05rem 0.35rem;
-  border-radius: 999px;
+.explore-today.is-active b {
   background: var(--yellow);
   color: var(--ink);
-  font-size: 0.6rem;
 }
 
-.explore-date-filter__pill {
-  position: absolute;
-  z-index: 0;
-  inset: -1px;
-  border-radius: 999px;
-  background: var(--ink);
+/* Grupo "Data do evento": opcao desabilitada e o campo do calendario. */
+.explore-filter-group label.is-disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 
-.explore-date-filter .date-picker__trigger {
-  min-height: 2.75rem;
-  font-size: 0.8rem;
+.explore-filter-group__date {
+  padding-top: 0.35rem;
+}
+
+.explore-filter-group__date .date-picker__trigger {
+  min-height: 2.6rem;
+  font-size: 0.78rem;
 }
 
 /* Secao de quem nao informou agenda, depois dos livres. */
@@ -851,4 +863,26 @@
 
 .artist-result-card__available {
   margin-top: 0.75rem;
+}
+
+/* Busca com mudanca ainda nao aplicada: o botao pede o clique. */
+.explore-search__submit {
+  position: relative;
+  transition: box-shadow 0.25s ease;
+}
+
+.explore-search__submit.has-changes {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--yellow) 35%, transparent),
+    0 12px 28px -12px color-mix(in srgb, var(--yellow) 80%, transparent);
+}
+
+.explore-search__pending {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.45rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 2px solid var(--yellow);
+  border-radius: 50%;
+  background: var(--pink);
 }

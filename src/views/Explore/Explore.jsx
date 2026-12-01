@@ -18,7 +18,7 @@ import {
   dayInfo, fitsAt, formatDayLabel, formatMinute, isOpenStatus, toMinutes,
 } from '../../lib/availability.js';
 import { addDaysIso } from '../../lib/bookingDisplay.js';
-import { capitalize } from '../../lib/calendarDates.js';
+import { capitalize, nextWeekday } from '../../lib/calendarDates.js';
 import { OPEN_ENDED_DURATION } from '../../lib/profileOptions.js';
 import { isTimeOfDay } from '../../lib/timeOfDay.js';
 import ExploreSearchBar from './ExploreSearchBar.jsx';
@@ -141,7 +141,15 @@ function clamp(value, min = 0, max = 1) {
   return Math.min(max, Math.max(min, value));
 }
 
-function FilterGroupDisclosure({ group, isOpen, onChange, onToggle, selectedValues, shouldReduceMotion }) {
+/*
+ * Grupo de filtro recolhivel. Por padrao, lista de checkboxes (group.options);
+ * com children (funcao que recebe as variantes de animacao de cada opcao), o
+ * grupo mostra conteudo proprio com a mesma caixa e a mesma animacao -- e o
+ * caso do grupo de data.
+ */
+function FilterGroupDisclosure({
+  group, isOpen, onChange, onToggle, selectedValues, shouldReduceMotion, children,
+}) {
   const triggerId = `filter-trigger-${group.id}`;
   const contentId = `filter-content-${group.id}`;
   const transition = shouldReduceMotion ? { duration: 0 } : filterDisclosureSpring;
@@ -241,7 +249,7 @@ function FilterGroupDisclosure({ group, isOpen, onChange, onToggle, selectedValu
             variants={optionsVariants}
           >
             <div>
-              {group.options.map((option) => {
+              {children ? children(optionVariants) : group.options.map((option) => {
                 const selected = selectedValues.includes(option.value);
 
                 return (
@@ -292,54 +300,86 @@ function FilterGroupDisclosure({ group, isOpen, onChange, onToggle, selectedValu
   );
 }
 
-/*
- * Grupo "Data" dos filtros: atalhos para hoje (+10%) e amanha, e o calendario
- * para qualquer outro dia. Fica no topo, porque e o filtro que mais decide.
- */
-function DateFilter({ date, activeDate, today, onChange, getDay, shouldReduceMotion }) {
-  const tomorrow = today ? addDaysIso(today, 1) : null;
-  const chips = [
-    { key: 'hoje', label: 'Disponível hoje', badge: '+10%', active: date === 'hoje', value: today },
-    { key: 'amanha', label: 'Amanhã', active: Boolean(tomorrow && activeDate === tomorrow), value: tomorrow },
-  ];
+/* Explosao de quadrinho, desenhada aqui: o pacote de icones nao tem uma. */
+function BurstIcon({ size = 18 }) {
   return (
-    <motion.div className="explore-date-filter" layout={!shouldReduceMotion}>
-      <span className="explore-date-filter__title">Data do evento</span>
-      <div className="explore-date-filter__chips">
-        {chips.map((chip) => (
-          <motion.button
-            key={chip.key}
-            type="button"
-            className={chip.active ? 'is-active' : ''}
-            aria-pressed={chip.active}
-            disabled={!chip.value}
-            onClick={() => onChange(chip.active ? '' : chip.value)}
-            whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
-          >
-            {chip.active && (
-              <motion.span
-                layoutId="explore-date-chip"
-                className="explore-date-filter__pill"
-                transition={shouldReduceMotion ? { duration: 0 } : filterCheckSpring}
-                aria-hidden="true"
-              />
-            )}
-            <span>{chip.label}</span>
-            {chip.badge && <b>{chip.badge}</b>}
-          </motion.button>
-        ))}
-      </div>
-      <DatePicker
-        value={activeDate ?? ''}
-        onChange={onChange}
-        today={today}
-        getDay={getDay}
-        label="Data do evento"
-        placeholder="Escolher outra data"
-        clearable
-        quickPicks={false}
+    <svg className="explore-today__burst" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 1.5 13.9 6.6 18.7 3.6 17.6 9 23 9.6 18.6 12.9 22 17.1 16.6 16.9 16.9 22.4 12.6 19 9.4 23.3 8.4 18 3.1 19.6 5.6 14.8 1 12 5.9 9.7 3.7 4.8 8.9 6.5Z"
+        fill="currentColor"
+        stroke="var(--ink)"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
       />
-    </motion.div>
+    </svg>
+  );
+}
+
+/*
+ * Atalho em destaque no topo dos filtros: quem esta livre hoje, com +10%.
+ * Liga e desliga a data "hoje" (?data=hoje).
+ */
+function TodayToggle({ active, disabled, onToggle, shouldReduceMotion }) {
+  return (
+    <motion.button
+      type="button"
+      className={`explore-today${active ? ' is-active' : ''}`}
+      aria-pressed={active}
+      disabled={disabled}
+      onClick={onToggle}
+      whileHover={shouldReduceMotion || disabled ? undefined : 'hover'}
+      whileTap={shouldReduceMotion || disabled ? undefined : { scale: 0.97 }}
+      transition={filterCheckSpring}
+    >
+      <motion.span
+        className="explore-today__icon"
+        variants={{ hover: { rotate: [0, -14, 10, 0], scale: [1, 1.18, 1] } }}
+        animate={active && !shouldReduceMotion ? { rotate: [0, -14, 10, 0], scale: [1, 1.2, 1] } : undefined}
+        transition={{ duration: 0.45 }}
+      >
+        <BurstIcon />
+      </motion.span>
+      <span className="explore-today__label">Disponível hoje</span>
+      <b>+10%</b>
+    </motion.button>
+  );
+}
+
+/* Uma opcao do grupo de data, no mesmo formato das opcoes de checkbox. */
+function DateOption({ label, hint, selected, disabled, onSelect, variants, shouldReduceMotion }) {
+  return (
+    <motion.label
+      className={`${selected ? 'is-selected' : ''}${disabled ? ' is-disabled' : ''}`}
+      variants={variants}
+      whileTap={shouldReduceMotion || disabled ? undefined : { scale: 0.98 }}
+    >
+      <input type="checkbox" checked={selected} disabled={disabled} onChange={onSelect} />
+      <motion.span
+        className="explore-filter-group__checkbox"
+        aria-hidden="true"
+        animate={{
+          backgroundColor: selected ? '#111111' : '#fffef9',
+          borderColor: selected ? '#111111' : 'rgba(17, 17, 17, 0.25)',
+        }}
+        transition={shouldReduceMotion ? { duration: 0 } : filterCheckSpring}
+      >
+        <AnimatePresence initial={false}>
+          {selected && (
+            <motion.span
+              className="explore-filter-group__check"
+              initial={shouldReduceMotion ? false : { opacity: 0, scale: 0, rotate: -45 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0, rotate: 35 }}
+              transition={shouldReduceMotion ? { duration: 0 } : filterCheckSpring}
+            >
+              <Check size={12} strokeWidth={3} />
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </motion.span>
+      {label}
+      {hint && <small>{hint}</small>}
+    </motion.label>
   );
 }
 
@@ -559,11 +599,32 @@ function Explore({ artists = [], genres = [] }) {
     }
   }
 
-  function chooseHeroCity(value) {
-    setFilters((current) => ({ ...current, city: value ? [value] : [] }));
-  }
+  /*
+   * A barra do hero e um rascunho: o que se escolhe nela so filtra a grade ao
+   * clicar em "Buscar" (ou Enter). Os filtros da lateral continuam valendo na
+   * hora. Quando a busca aplicada muda por fora (lateral, "Limpar tudo", URL),
+   * o rascunho acompanha.
+   */
+  const heroCity = filters.city.length === 1 ? filters.city[0] : '';
+  const [draft, setDraft] = useState({ search: '', date: '', hour: '', city: '' });
+  useEffect(() => {
+    setDraft({ search, date, hour, city: heroCity });
+    setHourKey((key) => key + 1);
+  }, [search, date, hour, heroCity]);
 
-  function goToResults() {
+  const draftDate = draft.date === 'hoje' ? now?.today ?? '' : draft.date;
+  const draftDirty = draft.search.trim() !== search.trim() || draft.date !== date
+    || (draft.date && draft.hour !== hour) || draft.city !== heroCity;
+
+  function applySearch(overrides = {}) {
+    const next = { ...draft, ...overrides };
+    setSearch(next.search);
+    setDate(next.date);
+    setHour(next.date ? next.hour : '');
+    // So mexe na cidade se ela mudou na barra: varias cidades marcadas na lateral aparecem ali como "Qualquer".
+    if (next.city !== heroCity) {
+      setFilters((current) => ({ ...current, city: next.city ? [next.city] : [] }));
+    }
     resultsRef.current?.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth', block: 'start' });
   }
 
@@ -593,7 +654,7 @@ function Explore({ artists = [], genres = [] }) {
    * expandidos, para nao custar um toque a mais por grupo.
    */
   function openMobileFilters() {
-    setOpenFilterGroups(filterGroups.map((group) => group.id));
+    setOpenFilterGroups(['date', ...filterGroups.map((group) => group.id)]);
     setFiltersOpen(true);
   }
 
@@ -647,22 +708,26 @@ function Explore({ artists = [], genres = [] }) {
           <h1>Encontre o som<br /><span>do seu momento.</span></h1>
           {/*
             Busca por data em destaque: quem organiza um evento comeca pela data.
-            Tudo filtra na hora; "Buscar" leva aos resultados.
+            Os campos sao um rascunho; a grade so muda ao clicar em "Buscar".
           */}
           <ExploreSearchBar
-            search={search}
-            onSearch={setSearch}
-            date={activeDate ?? ''}
-            onDate={chooseDate}
-            hour={hour}
-            onHour={setHour}
+            search={draft.search}
+            onSearch={(value) => setDraft((current) => ({ ...current, search: value }))}
+            date={draftDate}
+            onDate={(value) => setDraft((current) => ({
+              ...current,
+              date: value && now && value === now.today ? 'hoje' : value,
+            }))}
+            hour={draft.hour}
+            onHour={(value) => setDraft((current) => ({ ...current, hour: value }))}
             hourKey={hourKey}
-            city={filters.city.length === 1 ? filters.city[0] : ''}
+            city={draft.city}
             cities={filterGroups.find((group) => group.id === 'city')?.options.map((option) => option.value) ?? []}
-            onCity={chooseHeroCity}
+            onCity={(value) => setDraft((current) => ({ ...current, city: value }))}
             today={now?.today}
             getDay={getSearchDay}
-            onSubmit={goToResults}
+            dirty={draftDirty}
+            onSubmit={() => applySearch()}
           />
           <div className="explore-suggestions">
             <span>Experimente:</span>
@@ -670,7 +735,7 @@ function Explore({ artists = [], genres = [] }) {
               <button
                 key={suggestion}
                 type="button"
-                onClick={() => setSearch(suggestion)}
+                onClick={() => applySearch({ search: suggestion })}
               >
                 {suggestion}
               </button>
@@ -755,14 +820,59 @@ function Explore({ artists = [], genres = [] }) {
                 <X size={20} strokeWidth={2.2} aria-hidden="true" />
               </button>
             </div>
-            <DateFilter
-              date={date}
-              activeDate={activeDate}
-              today={now?.today}
-              onChange={chooseDate}
-              getDay={getSearchDay}
+            <TodayToggle
+              active={date === 'hoje'}
+              disabled={!now}
+              onToggle={() => chooseDate(date === 'hoje' ? '' : now.today)}
               shouldReduceMotion={shouldReduceMotion}
             />
+            <FilterGroupDisclosure
+              group={{ id: 'date', label: 'Data do evento' }}
+              isOpen={openFilterGroups.includes('date')}
+              onToggle={toggleFilterGroup}
+              selectedValues={date && date !== 'hoje' ? [date] : []}
+              shouldReduceMotion={shouldReduceMotion}
+            >
+              {(variants) => {
+                const tomorrow = now ? addDaysIso(now.today, 1) : null;
+                const saturday = now ? nextWeekday(now.today, 6) : null;
+                const quick = [
+                  { key: 'amanha', label: 'Amanhã', value: tomorrow },
+                  ...(saturday && saturday !== tomorrow
+                    ? [{ key: 'sabado', label: 'Sábado', hint: `${saturday.slice(8)}/${saturday.slice(5, 7)}`, value: saturday }]
+                    : []),
+                ];
+                const otherDate = activeDate && date !== 'hoje' && !quick.some((item) => item.value === activeDate);
+                return (
+                  <>
+                    {quick.map((item) => (
+                      <DateOption
+                        key={item.key}
+                        label={item.label}
+                        hint={item.hint}
+                        selected={Boolean(item.value && activeDate === item.value && date !== 'hoje')}
+                        disabled={!item.value}
+                        onSelect={() => chooseDate(activeDate === item.value ? '' : item.value)}
+                        variants={variants}
+                        shouldReduceMotion={shouldReduceMotion}
+                      />
+                    ))}
+                    <motion.div className="explore-filter-group__date" variants={variants}>
+                      <DatePicker
+                        value={otherDate ? activeDate : ''}
+                        onChange={chooseDate}
+                        today={now?.today}
+                        getDay={getSearchDay}
+                        label="Data do evento"
+                        placeholder="Outra data"
+                        clearable
+                        quickPicks={false}
+                      />
+                    </motion.div>
+                  </>
+                );
+              }}
+            </FilterGroupDisclosure>
             {filterGroups.map((group) => (
               <FilterGroupDisclosure
                 group={group}

@@ -130,7 +130,9 @@
 }
 
 .profile-agenda__status {
+  flex: none;
   width: fit-content;
+  white-space: nowrap;
   padding: 0.25rem 0.6rem;
   border-radius: 999px;
   background: var(--surface-elevated);
@@ -146,23 +148,6 @@
 .profile-agenda__card--available .profile-agenda__status,
 .profile-agenda__card--partial .profile-agenda__status {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
-}
-
-.profile-agenda__slots {
-  display: grid;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.profile-agenda__slots li {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-family: var(--font-numeric);
-  font-size: 0.88rem;
-  font-weight: 700;
 }
 
 .profile-agenda__note {
@@ -290,4 +275,160 @@
 .profile-hero__agenda-link:hover {
   border-color: white;
   color: white;
+}
+
+/* Cartao do dia com a agenda hora a hora (DayTimeline). */
+.profile-agenda__card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.profile-agenda__card--timeline {
+  gap: 0.85rem;
+}
+
+.profile-agenda__card--timeline .profile-agenda__cta {
+  width: 100%;
+}
+
+.day-timeline {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Duracao: chips com pilula que desliza. */
+.day-timeline__durations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.day-timeline__durations button,
+.day-timeline__slot {
+  position: relative;
+  border: 1px solid var(--border-strong);
+  background: white;
+  color: var(--ink);
+  font-family: var(--font-numeric);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+
+.day-timeline__durations button {
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+}
+
+.day-timeline__durations button > span:not(.day-timeline__pill),
+.day-timeline__slot > span:not(.day-timeline__pill) {
+  position: relative;
+  z-index: 1;
+}
+
+.day-timeline__durations button.is-active,
+.day-timeline__slot.is-chosen {
+  border-color: var(--ink);
+  color: white;
+}
+
+.day-timeline__pill {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: var(--ink);
+}
+
+/* Horarios de inicio em grade, de meia em meia hora. */
+.day-timeline__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.day-timeline__slot {
+  min-height: 2.5rem;
+  padding: 0 0.25rem;
+  border-radius: 12px;
+  font-size: 0.8rem;
+}
+
+.day-timeline__slot:hover:not(.is-unavailable):not(.is-chosen) {
+  border-color: var(--ink);
+}
+
+.day-timeline__slot:active:not(.is-unavailable) {
+  transform: scale(0.95);
+}
+
+.day-timeline__slot:focus-visible,
+.day-timeline__durations button:focus-visible {
+  z-index: 2;
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+/* Horarios que o show escolhido ocupa depois do inicio. */
+.day-timeline__slot.is-covered {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--artist-color, var(--yellow)) 32%, white);
+}
+
+.day-timeline__slot.is-unavailable {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: default;
+  font-weight: 500;
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-tertiary) 60%, transparent);
+}
+
+/* Divisor da meia-noite: dali em diante, a madrugada do dia seguinte. */
+.day-timeline__midnight {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.2rem;
+  color: var(--text-tertiary);
+  font-size: 0.64rem;
+  font-weight: 700;
+  grid-column: 1 / -1;
+}
+
+.day-timeline__midnight::after {
+  flex: 1;
+  height: 1px;
+  margin-left: 0.3rem;
+  background: var(--border);
+  content: '';
+}
+
+.day-timeline__footer {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: auto;
+}
+
+.day-timeline__summary {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-numeric);
+  font-size: 0.78rem;
+}
+
+.day-timeline__summary b {
+  color: var(--ink);
+}
+
+@media (max-width: 380px) {
+  .day-timeline__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

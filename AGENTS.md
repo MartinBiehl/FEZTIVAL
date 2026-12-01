@@ -851,6 +851,7 @@ artista** (`/painel/agenda`). Modelo: **rotina semanal + exceções por data**.
 | Escrita da agenda (`routine`, `off`, `custom`, até 120 dias por vez) | `agendaActions.js` (`setAgendaDays`) |
 | Regras na proposta e no aceite | `bookingActions.js` (`loadAgendaAround`, `isDayOff`) |
 | Calendário, seletor de data, selo, próximas datas | `src/components/Calendar`, `DatePicker`, `AvailabilityBadge`, `NextFreeDates` |
+| Agenda do dia no perfil: duração e grade de horários de início | `src/views/ArtistProfile/DayTimeline.jsx` |
 
 **Privacidade.** O público vê **só as faixas livres**. As reservas cruas (`agenda_busy`)
 são lidas no servidor apenas para calcular, em `bookedDaysFrom`, as faixas livres dos dias
@@ -881,8 +882,11 @@ quando o perfil muda, quando a agenda muda e quando uma reserva muda de status.
 hidratação. `/painel/agenda` é dinâmica e recebe `today` do servidor.
 
 **Busca por data no `/explorar`.** Barra do hero com O quê · Quando · Horário · Onde
-(`ExploreSearchBar.jsx`), grupo "Data do evento" no topo dos filtros (hoje +10%, amanhã,
-calendário), estado em `?data=` (`hoje` ou `AAAA-MM-DD`) e `?hora=`. Com data, a lista
+(`ExploreSearchBar.jsx`). Os campos da barra são um **rascunho**: a grade só muda ao clicar
+em "Buscar" (ou Enter), e o botão ganha destaque enquanto há mudança não aplicada. Os
+filtros da lateral continuam valendo na hora; no topo deles fica o botão em destaque
+"Disponível hoje +10%" e, como grupo igual aos outros, "Data do evento" (amanhã, sábado e
+calendário). Estado em `?data=` (`hoje` ou `AAAA-MM-DD`) e `?hora=`. Com data, a lista
 mostra quem está livre (com horário, quem comporta o show mais curto que oferece começando
 naquela hora); quem não informou agenda vai para a seção "Agenda não informada", no fim;
 ocupado, de folga ou fora do horário sai. Sem ninguém livre, sugere os dias próximos com

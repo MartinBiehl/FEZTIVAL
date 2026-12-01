@@ -2,7 +2,7 @@
 
 import { useActionState, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Building2, ChevronDown, CreditCard, MapPin, Zap } from 'lucide-react';
+import { Building2, CalendarDays, ChevronDown, CreditCard, MapPin, Zap } from 'lucide-react';
 import Link from 'next/link';
 import MediaLightbox from '../../components/MediaLightbox/MediaLightbox.jsx';
 import NextFreeDates from '../../components/NextFreeDates/NextFreeDates.jsx';
@@ -205,8 +205,8 @@ function ArtistProfile({ artist }) {
   const hasGallery = artist.mediaGallery.length > 0;
   const hasServices = artist.services.length > 0;
   const hasServiceAreas = Boolean(artist.serviceAreas.summary) || artist.serviceAreas.locations.length > 0;
-  // A rotina semanal agora mora na secao Agenda, junto do calendario.
-  const hasPlanning = artist.paymentMethods.length > 0
+  // A rotina semanal aparece aqui e na secao Agenda: redundante de proposito.
+  const hasPlanning = artist.weeklyHours.length > 0 || artist.paymentMethods.length > 0
     || artist.venueTypes.length > 0 || hasServiceAreas || artist.infrastructure.length > 0;
   const hasAgenda = artist.agenda.declared;
   const bookingHref = `/reservar/${artist.slug}${selectedDate ? `?data=${selectedDate}` : ''}`;
@@ -332,11 +332,31 @@ function ArtistProfile({ artist }) {
             <section className="profile-section profile-planning" id="planejamento">
               <h2>Mais informações</h2>
               <p>
-                Consulte as formas de pagamento, a região atendida e a estrutura necessária
+                Consulte os horários, as formas de pagamento e a estrutura necessária
                 antes de enviar sua proposta.
               </p>
 
               <div className="profile-planning__grid">
+                {artist.weeklyHours.length > 0 && (
+                  <ProfileInfoPanel
+                    category="Disponibilidade"
+                    icon={CalendarDays}
+                    id="schedule"
+                    isOpen={openInfoId === 'schedule'}
+                    onToggle={toggleInfoPanel}
+                    title="Dias e horários de show"
+                  >
+                    <dl className="profile-schedule">
+                      {artist.weeklyHours.map((item) => (
+                        <div key={item.day} className={item.available ? '' : 'is-unavailable'}>
+                          <dt>{item.day}</dt>
+                          <dd>{item.hours}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </ProfileInfoPanel>
+                )}
+
                 {artist.paymentMethods.length > 0 && (
                   <ProfileInfoPanel
                     category="Facilidades"

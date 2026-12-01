@@ -276,19 +276,30 @@ function Contract({ artist }) {
   const sameDay = Boolean(now && eventDate === now.today);
 
   /*
-   * Vindo do perfil ou da busca (?data=AAAA-MM-DD&hora=HH:MM), a proposta ja
-   * chega com o dia (e o horario) escolhidos. Lido depois de montar.
+   * Vindo do perfil ou da busca (?data=AAAA-MM-DD&hora=HH:MM&duracao=90), a
+   * proposta ja chega com o dia, o horario e a duracao escolhidos. Lido
+   * depois de montar.
    */
   useEffect(() => {
     if (!now) return;
     const params = new URLSearchParams(window.location.search);
     const date = params.get('data');
     const time = params.get('hora');
+    const duration = params.get('duracao');
     const form = formRef.current;
     if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= now.today && !readDraft(artist.slug)) {
       setEventDate(date);
       if (form && isTimeOfDay(time)) form.elements.namedItem('time').value = time;
-      setDraft((current) => ({ ...current, date, ...(isTimeOfDay(time) ? { time } : {}) }));
+      // So uma das duracoes oferecidas: o RadioNodeList marca a opcao de mesmo valor.
+      const durationField = form?.elements.namedItem('duration');
+      const offered = [...(durationField ?? [])].some((radio) => radio.value === duration);
+      if (offered) durationField.value = duration;
+      setDraft((current) => ({
+        ...current,
+        date,
+        ...(isTimeOfDay(time) ? { time } : {}),
+        ...(offered ? { duration } : {}),
+      }));
     }
     // So quando "agora" fica conhecido pela primeira vez.
     // eslint-disable-next-line react-hooks/exhaustive-deps
