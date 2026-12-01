@@ -123,6 +123,8 @@ function ArtistProfile({ artist }) {
   const [showStickyCta, setShowStickyCta] = useState(false);
   const now = useSaoPauloNow();
   const [selectedDate, setSelectedDate] = useState(null);
+  // Horario marcado na agenda do dia ({ date, time, duration, startLabel }) ou null.
+  const [selectedSlot, setSelectedSlot] = useState(null);
 
   /*
    * Vindo da busca por data (/artista/slug?data=AAAA-MM-DD), o dia ja chega
@@ -139,6 +141,8 @@ function ArtistProfile({ artist }) {
   // Mantem ?data= no endereco: recarregar ou compartilhar volta ao mesmo dia.
   function selectDate(date) {
     setSelectedDate(date);
+    // O horario era do dia anterior; a grade do novo dia avisa o dela.
+    setSelectedSlot(null);
     const url = new URL(window.location.href);
     url.searchParams.set('data', date);
     window.history.replaceState(window.history.state, '', url);
@@ -209,7 +213,17 @@ function ArtistProfile({ artist }) {
   const hasPlanning = artist.weeklyHours.length > 0 || artist.paymentMethods.length > 0
     || artist.venueTypes.length > 0 || hasServiceAreas || artist.infrastructure.length > 0;
   const hasAgenda = artist.agenda.declared;
-  const bookingHref = `/reservar/${artist.slug}${selectedDate ? `?data=${selectedDate}` : ''}`;
+  /*
+   * Todos os botoes de proposta (topo, lateral e barra do celular) levam o que
+   * foi escolhido na agenda: o horario marcado (com duracao) ou so o dia.
+   */
+  const bookingHref = selectedSlot
+    ? `/reservar/${artist.slug}?data=${selectedSlot.date}&hora=${selectedSlot.time}&duracao=${selectedSlot.duration}`
+    : `/reservar/${artist.slug}${selectedDate ? `?data=${selectedDate}` : ''}`;
+  const bookingDay = selectedSlot?.date ?? selectedDate;
+  const bookingDayLabel = bookingDay
+    ? (bookingDay === now?.today ? 'hoje' : `${bookingDay.slice(8)}/${bookingDay.slice(5, 7)}`)
+    : null;
   const nextDate = hasAgenda ? nextOpenDates(artist.agenda, now, 1)[0] : null;
 
   return (
@@ -283,7 +297,13 @@ function ArtistProfile({ artist }) {
           )}
 
           {hasAgenda && (
-            <ProfileAgenda artist={artist} now={now} selected={selectedDate} onSelect={selectDate} />
+            <ProfileAgenda
+              artist={artist}
+              now={now}
+              selected={selectedDate}
+              onSelect={selectDate}
+              onSlotChange={setSelectedSlot}
+            />
           )}
 
           {hasGallery && (
@@ -522,9 +542,13 @@ function ArtistProfile({ artist }) {
           </dl>
           {hasAgenda && <NextFreeDates slug={artist.slug} agenda={artist.agenda} now={now} />}
           <Link href={bookingHref}>
-            {selectedDate
-              ? `Pedir proposta · ${selectedDate === now?.today ? 'hoje' : `${selectedDate.slice(8)}/${selectedDate.slice(5, 7)}`}`
-              : 'Pedir proposta'} <span>→</span>
+            <span className="profile-booking__cta-label">
+              Pedir proposta
+              {bookingDayLabel && (
+                <small>{bookingDayLabel}{selectedSlot ? ` às ${selectedSlot.startLabel}` : ''}</small>
+              )}
+            </span>
+            <span aria-hidden="true">→</span>
           </Link>
           <p>Você não paga nada para enviar uma proposta.</p>
         </aside>

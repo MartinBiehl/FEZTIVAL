@@ -36,7 +36,7 @@ function shortDate(iso) {
  * So entra o que e publico: a janela do dia e as faixas livres. O que nao e
  * livre nao diz o que e.
  */
-export default function DayTimeline({ artist, date, now }) {
+export default function DayTimeline({ artist, date, now, onChange }) {
   const reduceMotion = useReducedMotion();
   const durations = artist.setMinutes.length ? artist.setMinutes : [60, 120, 180];
   const [duration, setDuration] = useState(durations[0]);
@@ -81,6 +81,14 @@ export default function DayTimeline({ artist, date, now }) {
   const sameDay = Boolean(now && bookingDate === now.today);
   const price = estimatePrice(artist, duration, { sameDay });
   const href = `/reservar/${artist.slug}?data=${bookingDate}${bookingTime ? `&hora=${bookingTime}` : ''}&duracao=${duration}`;
+
+  /*
+   * Avisa o perfil do horario marcado, para o botao da lateral e a barra fixa
+   * do celular levarem o mesmo dia, horario e duracao. Sem horario, null.
+   */
+  useEffect(() => {
+    onChange?.(bookingTime ? { date: bookingDate, time: bookingTime, duration, startLabel: formatMinute(start) } : null);
+  }, [bookingDate, bookingTime, duration, start, onChange]);
   const nextWeekday = WEEKDAY_NAMES[weekdayOf(addDaysIso(date, 1))];
 
   const reasons = {

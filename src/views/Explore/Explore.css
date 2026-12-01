@@ -720,7 +720,8 @@
   width: 100%;
   align-items: center;
   gap: 0.6rem;
-  margin-bottom: 0.4rem;
+  /* Respiro da linha abaixo do titulo "Filtros". */
+  margin: 0.9rem 0 0.4rem;
   padding: 0.75rem 0.9rem;
   overflow: hidden;
   border: 1px solid var(--ink);

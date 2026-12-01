@@ -24,7 +24,7 @@ const SPRING = { type: 'spring', stiffness: 260, damping: 26 };
  * `now` existe. Antes disso fica um espaco reservado do mesmo tamanho, e o
  * HTML do servidor leva o titulo e a rotina semanal (bom para o buscador).
  */
-export default function ProfileAgenda({ artist, now, selected, onSelect }) {
+export default function ProfileAgenda({ artist, now, selected, onSelect, onSlotChange }) {
   const reduceMotion = useReducedMotion();
   const { agenda } = artist;
 
@@ -123,7 +123,9 @@ export default function ProfileAgenda({ artist, now, selected, onSelect }) {
                   </p>
                 )}
 
-                {hasTimeline && <DayTimeline key={selected} artist={artist} date={selected} now={now} />}
+                {hasTimeline && (
+                  <DayTimeline key={selected} artist={artist} date={selected} now={now} onChange={onSlotChange} />
+                )}
 
                 {!open && (
                   <>

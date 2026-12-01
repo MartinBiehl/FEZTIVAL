@@ -432,3 +432,21 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* Botao da lateral: dia e horario escolhidos na agenda numa linha menor. */
+.profile-booking > a {
+  align-items: center;
+}
+
+.profile-booking__cta-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.profile-booking__cta-label small {
+  font-family: var(--font-numeric);
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.72;
+}
