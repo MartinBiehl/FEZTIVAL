@@ -23,7 +23,8 @@
 --   artists.service_radius_km     distanceKm e a distancia ate o usuario,
 --                                 nao o raio de atendimento do artista
 --   artist_media, artist_services nao ha midia nem catalogo de servicos
---   availability                  nao ha agenda declarada
+--   availability                  so excecoes de demonstracao, relativas a
+--                                 current_date (fim do arquivo)
 --
 -- rating e reviews existem em src/data (por exemplo 4.9 com 87 avaliacoes)
 -- mas NAO entram: no schema a nota deriva de reviews amarradas a bookings
@@ -203,7 +204,9 @@ cross join (values
   (6, true, '21:00', '03:00'),
   (0, true, '15:00', '20:00')
 ) as w(weekday, is_available, opens_at, closes_at)
-where a.slug in ('dj-kauan', 'marina-santos', 'banda-nativus', 'dj-vitoria', 'rafael-acustico', 'samba-ivoti', 'leticia-black', 'banda-quartel')
+-- banda-quartel fica sem rotina de proposito: demonstra o artista com
+-- "agenda nao informada" na busca por data.
+where a.slug in ('dj-kauan', 'marina-santos', 'banda-nativus', 'dj-vitoria', 'rafael-acustico', 'samba-ivoti', 'leticia-black')
 on conflict (artist_id, weekday) do nothing;
 
 -- ---------------------------------------------------------------------------
@@ -264,4 +267,49 @@ on conflict (id) do update set password_hash = excluded.password_hash;
 
 insert into profiles (id, full_name, phone, avatar_url, city) values
   ('5eed0000-0000-4000-8000-000000000009', 'Contratante de Teste', '51999999999', null, 'Ivoti')
+on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- Agenda de demonstracao (availability + um show aceito)
+-- ---------------------------------------------------------------------------
+
+-- Datas relativas ao dia em que o seed roda, sempre na semana seguinte, para
+-- o calendario mostrar todos os estados: folga, horario especial, dia com
+-- show (parcialmente ocupado) e dia livre. dow: 0 = domingo ... 6 = sabado.
+with base as (
+  select current_date + 7 - extract(dow from current_date)::int as next_sunday
+)
+insert into availability (artist_id, date, is_available, opens_at, closes_at)
+select a.id, base.next_sunday + e.day_offset, e.is_available, e.opens_at::time, e.closes_at::time
+from base
+cross join (values
+  -- DJ Kauan: folga no sabado, horario especial na quarta (a rotina nao atende).
+  ('dj-kauan', 6, false, null, null),
+  ('dj-kauan', 3, true, '19:00', '23:30'),
+  -- Marina Santos: folga na sexta.
+  ('marina-santos', 5, false, null, null),
+  -- Banda Nativus: sabado estendido ate as 5h.
+  ('banda-nativus', 6, true, '20:00', '05:00'),
+  -- DJ Vitoria: folga no fim de semana todo.
+  ('dj-vitoria', 5, false, null, null),
+  ('dj-vitoria', 6, false, null, null)
+) as e(slug, day_offset, is_available, opens_at, closes_at)
+join artists a on a.slug = e.slug
+on conflict (artist_id, date) do nothing;
+
+-- Um show aceito do DJ Kauan na sexta da semana seguinte, 22h, 2h de set:
+-- ocupa parte da noite e deixa o resto livre no calendario. Valores coerentes
+-- com a comissao de 5% (bookings_amounts_consistent).
+insert into bookings (
+  id, client_id, artist_id, event_date, event_time, duration_minutes,
+  event_location, event_type, guest_count, status,
+  agreed_price, platform_fee, artist_payout
+) values (
+  '5eedbbbb-0000-4000-8000-000000000001',
+  '5eed0000-0000-4000-8000-000000000009',
+  '5eed1111-0000-4000-8000-000000000001',
+  current_date + 12 - extract(dow from current_date)::int,
+  '22:00', 120, 'Salão Comunitário, Rua Exemplo, 100 · Ivoti', 'Aniversário', 80,
+  'accepted', 2500.00, 125.00, 2375.00
+)
 on conflict (id) do nothing;

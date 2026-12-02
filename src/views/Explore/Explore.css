@@ -94,40 +94,6 @@
   color: var(--yellow);
 }
 
-.explore-search {
-  display: grid;
-  max-width: 850px;
-  padding: 0.55rem;
-  border-radius: 18px;
-  background: white;
-  align-items: center;
-  grid-template-columns: auto 1fr;
-  gap: 0.8rem;
-}
-
-.explore-search > span {
-  margin-left: 0.7rem;
-  color: var(--ink);
-  font-size: 1.8rem;
-}
-
-.explore-search input {
-  min-width: 0;
-  padding: 0.8rem 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: 1rem;
-}
-
-/* O "x" nativo do campo de busca destoa do visual; limpar e so apagar. */
-.explore-search input::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-}
-
-
-
 .explore-suggestions {
   display: flex;
   margin-top: 1rem;
@@ -547,4 +513,377 @@
   .explore-hero__glow {
     will-change: auto;
   }
+}
+
+/*
+ * Busca segmentada do hero: O que · Quando · Horario · Onde + Buscar.
+ * O segmento em foco ganha uma pilula clara que desliza (ExploreSearchBar).
+ */
+.explore-search {
+  position: relative;
+  display: grid;
+  max-width: 1020px;
+  align-items: stretch;
+  padding: 0.45rem;
+  border-radius: 999px;
+  background: white;
+  box-shadow: 0 30px 70px -40px rgba(0, 0, 0, 0.9);
+  color: var(--ink);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.15fr) minmax(0, 0.8fr) minmax(0, 1fr) auto;
+  transition: box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.explore-search.is-focused {
+  background: #f1efe8;
+}
+
+.explore-search__segment {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 0.6rem 1.2rem;
+  border-radius: 999px;
+  cursor: text;
+}
+
+.explore-search__segment + .explore-search__segment::before {
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: 0;
+  width: 1px;
+  background: var(--border);
+  content: '';
+  transition: opacity 0.2s ease;
+}
+
+.explore-search__segment.is-active::before,
+.explore-search__segment.is-active + .explore-search__segment::before {
+  opacity: 0;
+}
+
+.explore-search__highlight {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: 999px;
+  background: white;
+  box-shadow: 0 10px 28px -14px rgba(17, 17, 17, 0.45);
+}
+
+.explore-search__segment > :not(.explore-search__highlight) {
+  position: relative;
+  z-index: 1;
+}
+
+.explore-search__segment > label {
+  color: var(--ink);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.explore-search__segment input,
+.explore-search__segment select {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+.explore-search__segment input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.explore-search__segment select {
+  overflow: hidden;
+  appearance: none;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+.explore-search__segment .time-input svg {
+  display: none;
+}
+
+.explore-search__segment .time-input .time-input__field {
+  padding-right: 0;
+  font-family: var(--font-numeric);
+}
+
+/* O "x" nativo do campo de busca destoa do visual; limpar e so apagar. */
+.explore-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.explore-search__submit {
+  display: inline-flex;
+  min-width: 3.6rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-left: 0.25rem;
+  padding: 0 1.3rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.explore-search__submit:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1050px) {
+  .explore-search {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.8fr) auto;
+  }
+
+  .explore-search__segment--where {
+    display: none;
+  }
+
+  .explore-search__submit span {
+    display: none;
+  }
+}
+
+/* Celular: um cartao com os campos empilhados e o botao embaixo. */
+@media (max-width: 760px) {
+  .explore-search {
+    border-radius: 24px;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.15rem;
+    padding: 0.4rem;
+  }
+
+  .explore-search__segment {
+    padding: 0.7rem 0.95rem;
+    border-radius: 18px;
+  }
+
+  .explore-search__segment--what {
+    grid-column: 1 / -1;
+  }
+
+  .explore-search__segment--when {
+    grid-column: 1 / -1;
+  }
+
+  .explore-search__segment--where {
+    display: flex;
+  }
+
+  .explore-search__segment + .explore-search__segment::before {
+    top: 0;
+    right: 1rem;
+    bottom: auto;
+    left: 1rem;
+    width: auto;
+    height: 1px;
+  }
+
+  .explore-search__segment--where::before {
+    left: 0 !important;
+  }
+
+  .explore-search__highlight {
+    border-radius: 18px;
+  }
+
+  .explore-search__submit {
+    min-height: 3.1rem;
+    margin: 0.35rem 0 0;
+    border-radius: 18px;
+    grid-column: 1 / -1;
+  }
+
+  .explore-search__submit span {
+    display: inline;
+  }
+}
+
+/* "Disponivel hoje": atalho em destaque no topo dos filtros. */
+.explore-today {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.6rem;
+  /* Respiro da linha abaixo do titulo "Filtros". */
+  margin: 0.9rem 0 0.4rem;
+  padding: 0.75rem 0.9rem;
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  border-radius: 14px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.explore-today:hover:not(:disabled) {
+  box-shadow: 0 10px 24px -14px rgba(17, 17, 17, 0.7);
+}
+
+.explore-today:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.explore-today:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.explore-today__icon {
+  display: inline-grid;
+  flex: none;
+  color: var(--orange);
+}
+
+.explore-today__burst {
+  display: block;
+}
+
+.explore-today__label {
+  flex: 1;
+}
+
+.explore-today b {
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--yellow);
+  font-size: 0.66rem;
+}
+
+.explore-today.is-active {
+  background: var(--ink);
+  color: white;
+}
+
+.explore-today.is-active .explore-today__icon {
+  color: var(--yellow);
+}
+
+.explore-today.is-active b {
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+/* Grupo "Data do evento": opcao desabilitada e o campo do calendario. */
+.explore-filter-group label.is-disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.explore-filter-group__date {
+  padding-top: 0.35rem;
+}
+
+.explore-filter-group__date .date-picker__trigger {
+  min-height: 2.6rem;
+  font-size: 0.78rem;
+}
+
+/* Secao de quem nao informou agenda, depois dos livres. */
+.explore-unknown {
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.explore-unknown__heading {
+  margin-bottom: 1.25rem;
+}
+
+.explore-unknown__heading h2 {
+  margin: 0 0 0.3rem;
+  font-family: 'Syne', sans-serif;
+  font-size: 1.4rem;
+}
+
+.explore-unknown__heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.explore-unknown .artist-result-card {
+  opacity: 0.88;
+}
+
+/* Datas sugeridas quando ninguem esta livre no dia. */
+.explore-empty__dates {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 1rem;
+}
+
+.explore-empty .explore-empty__dates button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  width: auto;
+  margin: 0;
+}
+
+.explore-empty__dates strong {
+  font-size: 0.78rem;
+}
+
+.explore-empty__dates span {
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+}
+
+.explore-empty .explore-empty__dates button:hover {
+  border-color: var(--ink);
+}
+
+.artist-result-card__available {
+  margin-top: 0.75rem;
+}
+
+/* Busca com mudanca ainda nao aplicada: o botao pede o clique. */
+.explore-search__submit {
+  position: relative;
+  transition: box-shadow 0.25s ease;
+}
+
+.explore-search__submit.has-changes {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--yellow) 35%, transparent),
+    0 12px 28px -12px color-mix(in srgb, var(--yellow) 80%, transparent);
+}
+
+.explore-search__pending {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.45rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 2px solid var(--yellow);
+  border-radius: 50%;
+  background: var(--pink);
 }

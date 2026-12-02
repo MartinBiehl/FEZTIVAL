@@ -5,6 +5,12 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Building2, CalendarDays, ChevronDown, CreditCard, MapPin, Zap } from 'lucide-react';
 import Link from 'next/link';
 import MediaLightbox from '../../components/MediaLightbox/MediaLightbox.jsx';
+import NextFreeDates from '../../components/NextFreeDates/NextFreeDates.jsx';
+import useSaoPauloNow from '../../hooks/useSaoPauloNow.js';
+import { formatDayLabel, nextOpenDates } from '../../lib/availability.js';
+import { capitalize } from '../../lib/calendarDates.js';
+import ProfileAgenda, { isAgendaDate } from './ProfileAgenda.jsx';
+import '../../components/Calendar/Calendar.css';
 import useActionSubmit from '../../hooks/useActionSubmit.js';
 import { recordArtistView } from '../../lib/artistActions.js';
 import { askQuestion } from '../../lib/questionActions.js';
@@ -115,6 +121,32 @@ function ArtistProfile({ artist }) {
   const heroCtaRef = useRef(null);
   const bookingRef = useRef(null);
   const [showStickyCta, setShowStickyCta] = useState(false);
+  const now = useSaoPauloNow();
+  const [selectedDate, setSelectedDate] = useState(null);
+  // Horario marcado na agenda do dia ({ date, time, duration, startLabel }) ou null.
+  const [selectedSlot, setSelectedSlot] = useState(null);
+
+  /*
+   * Vindo da busca por data (/artista/slug?data=AAAA-MM-DD), o dia ja chega
+   * escolhido. Lido do endereco depois de montar: a pagina e estatica.
+   */
+  useEffect(() => {
+    if (!now || selectedDate) return;
+    const fromUrl = new URLSearchParams(window.location.search).get('data');
+    if (isAgendaDate(fromUrl, now.today)) setSelectedDate(fromUrl);
+    // So na primeira vez que "agora" fica conhecido.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now]);
+
+  // Mantem ?data= no endereco: recarregar ou compartilhar volta ao mesmo dia.
+  function selectDate(date) {
+    setSelectedDate(date);
+    // O horario era do dia anterior; a grade do novo dia avisa o dela.
+    setSelectedSlot(null);
+    const url = new URL(window.location.href);
+    url.searchParams.set('data', date);
+    window.history.replaceState(window.history.state, '', url);
+  }
 
   // A pagina e estatica: a visualizacao e contada pelo navegador, uma vez por visita.
   useEffect(() => {
@@ -177,8 +209,22 @@ function ArtistProfile({ artist }) {
   const hasGallery = artist.mediaGallery.length > 0;
   const hasServices = artist.services.length > 0;
   const hasServiceAreas = Boolean(artist.serviceAreas.summary) || artist.serviceAreas.locations.length > 0;
+  // A rotina semanal aparece aqui e na secao Agenda: redundante de proposito.
   const hasPlanning = artist.weeklyHours.length > 0 || artist.paymentMethods.length > 0
     || artist.venueTypes.length > 0 || hasServiceAreas || artist.infrastructure.length > 0;
+  const hasAgenda = artist.agenda.declared;
+  /*
+   * Todos os botoes de proposta (topo, lateral e barra do celular) levam o que
+   * foi escolhido na agenda: o horario marcado (com duracao) ou so o dia.
+   */
+  const bookingHref = selectedSlot
+    ? `/reservar/${artist.slug}?data=${selectedSlot.date}&hora=${selectedSlot.time}&duracao=${selectedSlot.duration}`
+    : `/reservar/${artist.slug}${selectedDate ? `?data=${selectedDate}` : ''}`;
+  const bookingDay = selectedSlot?.date ?? selectedDate;
+  const bookingDayLabel = bookingDay
+    ? (bookingDay === now?.today ? 'hoje' : `${bookingDay.slice(8)}/${bookingDay.slice(5, 7)}`)
+    : null;
+  const nextDate = hasAgenda ? nextOpenDates(artist.agenda, now, 1)[0] : null;
 
   return (
     <div className="profile-page" style={{ '--artist-color': artist.color }}>
@@ -213,8 +259,16 @@ function ArtistProfile({ artist }) {
               <span>{priceLabel(artist)}</span>
               <strong>{formatPrice(artist)}</strong>
             </div>
-            <Link href={`/reservar/${artist.slug}`}>Pedir proposta <span aria-hidden="true">→</span></Link>
+            <Link href={bookingHref}>Pedir proposta <span aria-hidden="true">→</span></Link>
           </div>
+          {hasAgenda && (
+            <a className="profile-hero__agenda-link" href="#agenda">
+              {nextDate
+                ? <>Próxima data livre: <b>{nextDate.date === now?.today ? 'hoje' : formatDayLabel(nextDate.date)}</b></>
+                : 'Ver agenda'}
+              <span aria-hidden="true"> ↓</span>
+            </a>
+          )}
         </div>
       </section>
 
@@ -222,6 +276,7 @@ function ArtistProfile({ artist }) {
         <div className="profile-main">
           <nav className="profile-tabs" aria-label="Seções do perfil">
             {hasAbout && <a href="#sobre-artista">Sobre</a>}
+            {hasAgenda && <a href="#agenda">Agenda</a>}
             {hasGallery && <a href="#fotos-videos">Fotos</a>}
             {hasServices && <a href="#servicos">Serviços</a>}
             {hasPlanning && <a href="#planejamento">Planeje</a>}
@@ -239,6 +294,16 @@ function ArtistProfile({ artist }) {
                 </div>
               )}
             </section>
+          )}
+
+          {hasAgenda && (
+            <ProfileAgenda
+              artist={artist}
+              now={now}
+              selected={selectedDate}
+              onSelect={selectDate}
+              onSlotChange={setSelectedSlot}
+            />
           )}
 
           {hasGallery && (
@@ -475,17 +540,30 @@ function ArtistProfile({ artist }) {
               <div><dt>Avaliação</dt><dd>★ {formatRating(artist)}</dd></div>
             )}
           </dl>
-          <Link href={`/reservar/${artist.slug}`}>Pedir proposta <span>→</span></Link>
+          {hasAgenda && <NextFreeDates slug={artist.slug} agenda={artist.agenda} now={now} />}
+          <Link href={bookingHref}>
+            <span className="profile-booking__cta-label">
+              Pedir proposta
+              {bookingDayLabel && (
+                <small>{bookingDayLabel}{selectedSlot ? ` às ${selectedSlot.startLabel}` : ''}</small>
+              )}
+            </span>
+            <span aria-hidden="true">→</span>
+          </Link>
           <p>Você não paga nada para enviar uma proposta.</p>
         </aside>
       </div>
 
       <div className={`profile-sticky-cta${showStickyCta ? ' is-visible' : ''}`} aria-hidden={!showStickyCta}>
         <div>
-          <span>{priceLabel(artist)}</span>
+          <span>
+            {nextDate
+              ? `Livre ${nextDate.date === now?.today ? 'hoje' : capitalize(formatDayLabel(nextDate.date, { month: 'short' }))}`
+              : priceLabel(artist)}
+          </span>
           <strong>{formatPrice(artist)}</strong>
         </div>
-        <Link href={`/reservar/${artist.slug}`} tabIndex={showStickyCta ? undefined : -1}>
+        <Link href={bookingHref} tabIndex={showStickyCta ? undefined : -1}>
           Pedir proposta <span aria-hidden="true">→</span>
         </Link>
       </div>

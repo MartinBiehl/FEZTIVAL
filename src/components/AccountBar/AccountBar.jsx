@@ -17,6 +17,7 @@ import './AccountBar.css';
  */
 const ARTIST_LINKS = [
   { href: '/painel', label: 'Painel' },
+  { href: '/painel/agenda', label: 'Agenda' },
   { href: '/painel/perfil', label: 'Meu perfil' },
   { href: '/minhas-reservas', label: 'Minhas reservas' },
 ];

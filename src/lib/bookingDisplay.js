@@ -162,14 +162,24 @@ export function initials(name) {
     .toUpperCase();
 }
 
+/* Proposta para o proprio dia leva +10%, que fica com o artista. */
+export const SAME_DAY_SURCHARGE_RATE = 0.10;
+
+/* Preco com o acrescimo do mesmo dia, arredondado para o real inteiro. */
+export function applySameDaySurcharge(price) {
+  if (price == null) return null;
+  return Math.round(Number(price) * (1 + SAME_DAY_SURCHARGE_RATE));
+}
+
 /*
  * Estimativa exibida no formulario de proposta: preco do servico com a
- * duracao escolhida, senao o preco inicial. E a mesma regra que createBooking
- * grava em agreed_price -- mude as duas juntas.
+ * duracao escolhida, senao o preco inicial; para hoje, com +10%. E a mesma
+ * regra que createBooking grava em agreed_price -- mude as duas juntas.
  */
-export function estimatePrice(artist, durationMinutes) {
+export function estimatePrice(artist, durationMinutes, { sameDay = false } = {}) {
   const service = (artist.services ?? []).find((item) => item.durationMinutes === Number(durationMinutes));
-  return service?.price ?? artist.price ?? null;
+  const price = service?.price ?? artist.price ?? null;
+  return sameDay ? applySameDaySurcharge(price) : price;
 }
 
 /*

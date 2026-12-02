@@ -1,0 +1,230 @@
+.date-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.date-picker__trigger {
+  display: flex;
+  width: 100%;
+  min-height: 3rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: white;
+  color: var(--ink);
+  font-family: var(--font-numeric);
+  font-size: 0.9rem;
+  text-align: left;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.date-picker__trigger:hover {
+  border-color: var(--ink);
+}
+
+.date-picker__trigger[aria-expanded='true'] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 35%, transparent);
+}
+
+.date-picker__trigger--invalid {
+  border-color: var(--danger);
+}
+
+.date-picker__trigger svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.date-picker__value {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date-picker__placeholder {
+  overflow: hidden;
+  color: var(--text-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date-picker__today {
+  margin-left: auto;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--yellow);
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.date-picker__clear {
+  position: absolute;
+  right: 0.55rem;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-elevated);
+  color: var(--ink);
+}
+
+/* Variante "segmento" da barra de busca do hero: sem borda propria. */
+.date-picker--segment .date-picker__trigger {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.92rem;
+}
+
+.date-picker--segment .date-picker__trigger svg {
+  display: none;
+}
+
+.date-picker--segment .date-picker__clear {
+  right: -0.25rem;
+}
+
+/* Painel: popover (desktop) e folha (celular). */
+.date-picker__popover,
+.date-picker__sheet {
+  z-index: 1200;
+  padding: 1.1rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-soft), 0 12px 32px -18px rgba(17, 17, 17, 0.35);
+}
+
+.date-picker__popover {
+  position: fixed;
+  border-radius: var(--radius-md);
+}
+
+.date-picker__backdrop {
+  position: fixed;
+  z-index: 1190;
+  inset: 0;
+  background: rgba(17, 17, 17, 0.42);
+  backdrop-filter: blur(3px);
+}
+
+.date-picker__sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 0.6rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  outline: none;
+}
+
+.date-picker__grabber {
+  display: block;
+  width: 2.6rem;
+  height: 0.3rem;
+  margin: 0 auto 0.75rem;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.date-picker__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.date-picker__head strong {
+  font-family: 'Syne', sans-serif;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.date-picker__close {
+  display: grid;
+  width: 2.2rem;
+  height: 2.2rem;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+}
+
+.date-picker__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+}
+
+.date-picker__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: white;
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+}
+
+.date-picker__chip:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.date-picker__chip:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.date-picker__chip:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.date-picker__chip--active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: white;
+}
+
+.date-picker__chip-badge {
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 0.6rem;
+  font-weight: 800;
+}
+
+.date-picker__hint {
+  margin: 0.75rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+/* Com o botao de limpar, o conteudo do campo nao passa por baixo dele. */
+.date-picker--clearable .date-picker__trigger {
+  padding-right: 2.4rem;
+}
+
+.date-picker--segment.date-picker--clearable .date-picker__trigger {
+  padding-right: 1.6rem;
+}

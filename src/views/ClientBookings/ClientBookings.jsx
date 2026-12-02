@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import AccountBar from '../../components/AccountBar/AccountBar.jsx';
-import { BookingReviewForm, BookingStatusActions } from '../../components/BookingActions/BookingActions.jsx';
+import { BookingReviewForm, BookingStatusActions, SameDayBadge } from '../../components/BookingActions/BookingActions.jsx';
 import {
   STATUS_LABEL, formatEventTimeRange, formatMoney, formatShortDate, initials,
 } from '../../lib/bookingDisplay.js';
@@ -156,6 +156,7 @@ function ClientBookings({ bookings, isArtist = false }) {
               <div>
                 <span>Status · {formatMoney(booking.agreedPrice)}</span>
                 <strong className="bookings-list__status">{STATUS_LABEL.client[booking.status]}</strong>
+                <SameDayBadge booking={booking} />
               </div>
               {booking.artistSlug
                 ? <Link className="bookings-list__link" href={`/artista/${booking.artistSlug}`}>Ver artista →</Link>

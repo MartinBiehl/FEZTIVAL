@@ -46,7 +46,10 @@ const profile = await import(`${L}/lib/profileActions.js`);
 const { fetchProfileEditor } = await import(`${L}/lib/profileEditor.js`);
 const { fetchArtistDashboard, fetchClientBookings } = await import(`${L}/lib/bookingQueries.js`);
 const { fetchArtistBySlug, fetchArtists } = await import(`${L}/lib/artistQueries.js`);
-const { formatEventTimeRange } = await import(`${L}/lib/bookingDisplay.js`);
+const { formatEventTimeRange, addDaysIso } = await import(`${L}/lib/bookingDisplay.js`);
+const agendaActions = await import(`${L}/lib/agendaActions.js`);
+const { fetchArtistAgenda } = await import(`${L}/lib/agendaQueries.js`);
+const { dayInfo, nowInSaoPaulo, weekdayOf } = await import(`${L}/lib/availability.js`);
 const { recordArtistView } = await import(`${L}/lib/artistActions.js`);
 const { safeNextPath } = await import(`${L}/lib/account.js`);
 const { completeTime, isTimeOfDay, shapeTime } = await import(`${L}/lib/timeOfDay.js`);
@@ -406,6 +409,134 @@ test('painel e minhas reservas mostram so o que e de cada um', async () => {
   assert.equal(dash2.proposals.length, 1);
   assert.equal(dash2.proposals[0].clientName, 'Cliente Teste');
   assert.equal(dash2.metrics.pending, 1);
+});
+
+/*
+ * Agenda por data. A Banda Teste (persona a) tem rotina na segunda (9h-18h) e
+ * no sabado (23h-3h). As datas sao relativas a hoje: a agenda vai so ate um ano.
+ */
+test('agenda: so o dono mexe; folga e show aceito barram proposta e aceite', async () => {
+  const setDays = (fields) => agendaActions.setAgendaDays(null, form(fields));
+  const now = nowInSaoPaulo();
+  let saturday = addDaysIso(now.today, 14);
+  while (weekdayOf(saturday) !== 6) saturday = addDaysIso(saturday, 1);
+  const wednesday = addDaysIso(saturday, -3);
+  const created = [];
+  const propose = async (extra) => {
+    const result = await bookings.createBooking(bookingForm({ date: saturday, ...extra }));
+    if (result.ok) {
+      created.push((await one(
+        'select id from bookings where artist_id = $1 order by created_at desc limit 1', [artistId],
+      )).id);
+    }
+    return result;
+  };
+
+  try {
+    // Quem nao tem cadastro artistico, e entradas invalidas.
+    as('c');
+    assert.match((await setDays({ mode: 'off', dates: saturday })).error, /Cadastro artístico/);
+    as('a');
+    assert.match((await setDays({ mode: 'sumir', dates: saturday })).error, /Escolha o que fazer/);
+    assert.match((await setDays({ mode: 'off', dates: '2000-01-01' })).error, /já passaram/);
+    assert.match((await setDays({ mode: 'off', dates: addDaysIso(now.today, 400) })).error, /um ano/);
+    assert.match((await setDays({ mode: 'custom', dates: wednesday, opens: '20:00', closes: '20:00' })).error, /mesmo horário/);
+
+    // Folga no sabado: aparece no publico e barra a proposta.
+    assert.deepEqual(await setDays({ mode: 'off', dates: saturday }), { ok: true });
+    assert.equal((await fetchArtistBySlug(slug)).agenda.exceptions[saturday].off, true);
+    as('b');
+    const dayOff = await propose({ time: '23:30' });
+    assert.equal(dayOff.field, 'date');
+    assert.match(dayOff.error, /não está disponível/);
+
+    // De volta a rotina; horario especial numa quarta (a rotina nao atende).
+    as('a');
+    assert.deepEqual(await setDays({ mode: 'routine', dates: saturday }), { ok: true });
+    assert.deepEqual(await setDays({ mode: 'custom', dates: wednesday, opens: '19', closes: '22:00' }), { ok: true });
+    const pub = await fetchArtistBySlug(slug);
+    assert.equal(pub.agenda.exceptions[saturday], undefined);
+    assert.deepEqual(pub.agenda.exceptions[wednesday], { open: '19:00', close: '22:00' });
+    assert.equal(dayInfo(wednesday, pub.agenda, now).status, 'available');
+
+    // Duas propostas no mesmo horario: pendentes nao ocupam, as duas entram.
+    as('b');
+    assert.deepEqual(await propose({ time: '23:30' }), { ok: true });
+    assert.deepEqual(await propose({ time: '23:45' }), { ok: true });
+    const [first, second] = created;
+
+    // Aceitar a primeira ocupa o horario; a segunda nao pode mais ser aceita.
+    as('a');
+    assert.deepEqual(
+      await bookings.updateBookingStatus(null, form({ bookingId: first, action: 'accept', price: '2000' })),
+      { ok: true },
+    );
+    assert.match(
+      (await bookings.updateBookingStatus(null, form({ bookingId: second, action: 'accept', price: '2000' }))).error,
+      /já tem um show aceito/,
+    );
+    assert.equal((await one('select status from bookings where id = $1', [second])).status, 'pending');
+
+    // Nova proposta que choca com o show aceito e recusada no envio.
+    as('b');
+    const clash = await propose({ time: '00:30', date: addDaysIso(saturday, 1) });
+    assert.equal(clash.field, 'time');
+    assert.match(clash.error, /já está ocupado/);
+
+    // O publico ve o sabado cheio, mas nunca o horario do show nem a reserva.
+    const listed = (await fetchArtists()).find((artist) => artist.slug === slug);
+    assert.equal(dayInfo(saturday, listed.agenda, now).status, 'booked');
+    const publicText = JSON.stringify([listed, await fetchArtistBySlug(slug)]);
+    assert.ok(!publicText.includes('23:30'));
+    assert.ok(!publicText.includes('agenda_busy'));
+
+    // O dono ve o show com o contratante; folga sobre show aceito avisa.
+    as('a');
+    const own = await fetchArtistAgenda((await getCurrentUser()).id);
+    assert.equal(own.bookings.find((booking) => booking.id === first).clientName, 'Cliente Teste');
+    const warned = await setDays({ mode: 'off', dates: saturday });
+    assert.equal(warned.ok, true);
+    assert.match(warned.warning, /show aceito/);
+    assert.deepEqual(await setDays({ mode: 'routine', dates: [saturday, wednesday] }), { ok: true });
+  } finally {
+    await db.query('delete from bookings where id = any($1)', [created]);
+    await db.query('delete from availability where artist_id = $1', [artistId]);
+  }
+});
+
+test('agenda: hoje exige 3h de antecedencia e leva +10%', async (t) => {
+  const now = nowInSaoPaulo();
+  // Perto da meia-noite nao sobra horario de hoje com 3h de antecedencia.
+  if (now.minutes + 4 * 60 >= 24 * 60) {
+    t.skip('menos de 4h para a meia-noite em Sao Paulo');
+    return;
+  }
+  const at = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  as('b');
+  const tooSoon = await bookings.createBooking(bookingForm({ date: now.today, time: at(now.minutes + 60) }));
+  assert.equal(tooSoon.field, 'time');
+  assert.match(tooSoon.error, /pelo menos 3 horas/);
+
+  assert.deepEqual(await bookings.createBooking(bookingForm({ date: now.today, time: at(now.minutes + 4 * 60) })), { ok: true });
+  const row = await one(
+    'select id, agreed_price, same_day from bookings where artist_id = $1 order by created_at desc limit 1', [artistId],
+  );
+  try {
+    assert.equal(row.same_day, true);
+    // Servico de 2h custa R$ 2.200; para hoje, +10%.
+    assert.equal(Number(row.agreed_price), 2420);
+
+    // A comissao de 5% incide sobre o total com o acrescimo.
+    as('a');
+    assert.deepEqual(
+      await bookings.updateBookingStatus(null, form({ bookingId: row.id, action: 'accept', price: '2420' })),
+      { ok: true },
+    );
+    const accepted = await one('select platform_fee, artist_payout from bookings where id = $1', [row.id]);
+    assert.deepEqual([accepted.platform_fee, accepted.artist_payout].map(Number), [121, 2299]);
+  } finally {
+    await db.query('delete from bookings where id = $1', [row.id]);
+  }
 });
 
 test('cadastro sem WhatsApp e recusado, tambem para contratante', async () => {

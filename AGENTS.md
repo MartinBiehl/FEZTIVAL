@@ -176,9 +176,9 @@ revisitar em fase futura.
 | Página | Rota | Papel |
 |---|---|---|
 | Landing institucional | `/` | Explica marca, proposta e confiança |
-| Explorar artistas | `/explorar` | Catálogo, pesquisa e filtros |
-| Perfil do artista | `/artista/:slug` | Portfólio e serviços |
-| Pedido de contratação | `/reservar/:slug` | Formulário de proposta |
+| Explorar artistas | `/explorar` | Catálogo, busca por data, pesquisa e filtros (`?data=`, `?hora=`) |
+| Perfil do artista | `/artista/:slug` | Portfólio, serviços e agenda (`?data=` já escolhe o dia) |
+| Pedido de contratação | `/reservar/:slug` | Formulário de proposta (`?data=` e `?hora=` preenchem) |
 | Login | `/entrar` | Login único; o destino sai da conta (`destinationFor`) |
 | Login legado | `/entrar/contratante`, `/entrar/artista` | Redirecionam para `/entrar` mantendo a query |
 | Escolha de cadastro | `/cadastro` | Escolha entre contratante e artista (preserva `?next=`) |
@@ -187,6 +187,7 @@ revisitar em fase futura.
 | Recuperação de senha | `/recuperar-senha`, `/codigo`, `/nova-senha` | E-mail → código → nova senha |
 | Painel do artista | `/painel` | Propostas recebidas e agenda (exige login) |
 | Editor de perfil | `/painel/perfil` | Cadastro público do artista e publicação (exige login) |
+| Agenda do artista | `/painel/agenda` | Folgas, horários especiais e shows no calendário (exige login) |
 | Reservas do cliente | `/minhas-reservas` | Acompanhamento de pedidos (exige login) |
 | Confirmação de e-mail | `/auth/confirm` | Route Handler: abre a sessão do link enviado no cadastro |
 | Google | `/auth/google`, `/auth/google/callback` | Route Handlers: ida ao Google e volta |
@@ -258,8 +259,7 @@ de Syne e apenas 5 de Inter.
 ## Limites atuais
 
 - Os artistas do catálogo são o seed de demonstração (`db/seed.sql`).
-- O editor envia só fotos: vídeo e áudio (`artist_media.type`) e a agenda por data
-  (`availability`) ainda não têm tela.
+- O editor envia só fotos: vídeo e áudio (`artist_media.type`) ainda não têm tela.
 - Perguntas não têm moderação na interface: nascem `published` e o artista não
   consegue ocultá-las (`moderation_status` não é gravável pelo navegador).
 - Pagamentos não estão implementados; as tabelas (`payments` e afins) já existem.
@@ -412,7 +412,7 @@ seed.
 | `genres`, `artist_genres` | Catálogo de gêneros e o vínculo N:N |
 | `artist_media` | Fotos, áudios e vídeos do portfólio |
 | `artist_services` | Serviços ofertados, com preço e duração |
-| `availability` | Uma linha por data declarada pelo artista |
+| `availability` | Exceção da rotina numa data: folga ou horário especial (ver "Agenda") |
 | `bookings` | Propostas de contratação e seu ciclo de vida |
 | `reviews` | Uma avaliação por reserva (`booking_id` é único) |
 | `payment_methods` + `artist_payment_methods` | Formas de pagamento aceitas |
@@ -425,8 +425,9 @@ As cinco últimas nasceram de uma varredura nos componentes: eram estruturas esc
 JSX, iguais nos 8 perfis, que o artista vai declarar no cadastro. Catálogo mais vínculo
 N:N para listas fechadas que ele seleciona; tabela direta para o que ele escreve.
 
-**`artist_weekly_hours` não é `availability`.** A primeira é a rotina ("segundas, 9h às
-18h"), a segunda é uma data específica ("dia 15 estou livre"). Não confunda as duas.
+**`artist_weekly_hours` não é `availability`.** A primeira é a rotina ("sextas, 21h às
+3h"), a segunda é a exceção de uma data específica ("dia 15 estou de folga", "dia 20 toco
+das 19h às 23h"). Não confunda as duas. As regras completas estão em "Agenda".
 
 Decisões que não se leem no schema:
 
@@ -567,7 +568,11 @@ dado plausível:
 | `profiles.full_name`, `phone` | `src/data` só tem nome artístico, que pertence a `artists.stage_name` |
 | `artists.bio_short`, `bio_long` | Os registros não têm biografia |
 | `artists.cover_url` | Todos os artistas têm `image: null` |
-| `artist_media`, `artist_services`, `availability` | Não há mídia, catálogo de serviços nem agenda declarada |
+| `artist_media` | Não há mídia declarada (as fotos do seed são as de `public/images`) |
+
+A agenda do seed é de demonstração e relativa ao dia em que ele roda: na semana seguinte
+há folgas, um horário especial e um show aceito do DJ Kauan, e a Banda Quartel fica sem
+rotina (aparece em "Agenda não informada" na busca por data).
 
 > **`full_name` e `phone` precisam ser obrigatórios no formulário de cadastro real:**
 > artista sem nome e sem telefone não é contratável, e WhatsApp é o canal de contato
@@ -669,14 +674,14 @@ propósito**. Se alguém os reintroduzir sem dado por trás, precisa saber que f
 | Texto | Por que saiu |
 |---|---|
 | Dois depoimentos ("Carolina M.", "Rafael T.") | Avaliações inventadas exibidas como reais |
-| "Disponível esta semana" | Nenhum dado de agenda sustentava |
+| "Disponível esta semana" | Nenhum dado de agenda sustentava. Voltou como selo de disponibilidade na busca por data, agora calculado da agenda real |
 | "Responde em até 2 horas" / "Resposta média" | Contratante forma expectativa; se o artista some por três dias, quem perde credibilidade é a plataforma |
 | Contagens de categoria (240, 89, 52) | Números fictícios; agora vêm do banco |
 | "Melhor avaliação" na ordenação | Sem nota, não reordenava nada |
 | Filtro de distância | Dependia de `distanceKm`, que não existe no banco |
 
-O CSS de `.artist-result-card__available` ficou órfão com a remoção do "Disponível esta
-semana". Não foi apagado para não mexer em estilos.
+A classe `.artist-result-card__available` voltou a ser usada pelo selo de
+disponibilidade (`AvailabilityBadge`), que só aparece com data escolhida e dado real.
 
 ## Autenticação e escrita
 
@@ -808,9 +813,84 @@ painel e em "Minhas reservas". No horário de atendimento do artista
 termina na madrugada seguinte (migration `0004`); só início igual ao fim é recusado.
 
 `createBooking` grava a proposta como `pending`, com `agreed_price` igual à estimativa
-exibida (preço do serviço da duração escolhida, ou `base_price`, ou nulo). No aceite o
-artista informa o valor final, e `updateBookingStatus` grava junto a comissão (5%) e o
-repasse — depois disso o trigger congela os três valores.
+exibida (preço do serviço da duração escolhida, ou `base_price`, ou nulo; para hoje, com
++10%). No aceite o artista informa o valor final, e `updateBookingStatus` grava junto a
+comissão (5%) e o repasse — depois disso o trigger congela os três valores. As regras de
+agenda da proposta e do aceite estão em "Agenda".
+
+### Agenda
+
+Funcionalidade de **busca por data** (`/explorar`), **calendário no perfil** e **agenda do
+artista** (`/painel/agenda`). Modelo: **rotina semanal + exceções por data**.
+
+- **Rotina** (`artist_weekly_hours`): a base, editada em "Meu perfil".
+- **Exceção** (`availability`, migration `0005`): data sem linha segue a rotina;
+  `is_available = false` é folga; `is_available = true` com `opens_at`/`closes_at` é
+  horário especial só naquele dia (vale também num dia sem rotina). `closes_at` menor que
+  `opens_at` termina na madrugada seguinte. O CHECK `availability_times_consistent`
+  garante que folga não tem horário e horário especial tem os dois.
+- **Ocupação**: só reservas `accepted` e `confirmed`. Cada show ocupa do início ao fim com
+  1h de folga antes e depois (`BOOKING_BUFFER_MINUTES`); "6h+" conta como 8h; reserva sem
+  horário ocupa o dia. `pending` não ocupa — aparece só para o artista, como "procurado".
+- **Faixa livre** menor que 1h (`MIN_FREE_SLOT_MINUTES`) não conta.
+- **Antecedência**: o show precisa começar pelo menos 3h depois de agora
+  (`LEAD_MINUTES`), contado no fuso de São Paulo e atravessando a meia-noite.
+- **Mesmo dia**: proposta com data de hoje leva **+10%**, arredondado para o real inteiro
+  (`SAME_DAY_SURCHARGE_RATE`, `applySameDaySurcharge`), e o acréscimo **fica com o
+  artista**. A comissão de 5% incide sobre o total. `bookings.same_day` marca essas
+  reservas (selo "Mesmo dia" no painel e em "Minhas reservas"); é informativo, não regra
+  de banco.
+
+**Onde mora cada coisa:**
+
+| Peça | Arquivo |
+|---|---|
+| Motor (puro, cliente e servidor): janela do dia, faixas livres, estado do dia, `fitsAt`, próximas datas | `src/lib/availability.js` |
+| Agenda pública de cada artista (`artist.agenda`) | `toPublicAgenda` em `artistQueries.js` |
+| Agenda do dono, com shows e propostas | `agendaQueries.js` (`fetchArtistAgenda`) |
+| Escrita da agenda (`routine`, `off`, `custom`, até 120 dias por vez) | `agendaActions.js` (`setAgendaDays`) |
+| Regras na proposta e no aceite | `bookingActions.js` (`loadAgendaAround`, `isDayOff`) |
+| Calendário, seletor de data, selo, próximas datas | `src/components/Calendar`, `DatePicker`, `AvailabilityBadge`, `NextFreeDates` |
+| Agenda do dia no perfil: duração e grade de horários de início | `src/views/ArtistProfile/DayTimeline.jsx` |
+
+**Privacidade.** O público vê **só as faixas livres**. As reservas cruas (`agenda_busy`)
+são lidas no servidor apenas para calcular, em `bookedDaysFrom`, as faixas livres dos dias
+com show, e nunca saem de `artistQueries.js`. Não exponha horário, tipo ou contratante
+de reserva em leitura pública. `tests/flows.test.mjs` confere isso.
+
+**Regras no servidor** (não só na interface):
+
+- `createBooking` recusa folga declarada (campo `date`), choque com show aceito ou
+  confirmado (campo `time`) e antecedência menor que 3h (campo `time`); o retorno traz
+  `field` para o formulário marcar o campo certo. **Fora da janela da rotina não é
+  recusado**: o artista pode aceitar mesmo assim, e o formulário só avisa. Artista sem
+  agenda declarada não é checado.
+- `updateBookingStatus`, ao aceitar e ao confirmar, trava o artista (`select ... for
+  update`) e recusa se outro show aceito ou confirmado ocupa o horário. Isso fecha a
+  corrida de dois aceites simultâneos sem criar regra nova no banco.
+- Folga sobre um show já aceito é permitida (`setAgendaDays` devolve `warning`): o show
+  continua até ser cancelado.
+
+**Cache.** Perfil e `/explorar` têm ISR de 1h. `revalidateArtistPages`
+(`revalidateArtist.js`) tira do cache perfil, proposta, catálogo e áreas do artista
+quando o perfil muda, quando a agenda muda e quando uma reserva muda de status.
+
+**"Hoje" nas páginas estáticas.** Perfil, `/explorar` e `/reservar` são estáticos: o
+"hoje" e a antecedência são calculados **no navegador, depois de montar**
+(`useSaoPauloNow`). Antes disso o calendário mostra um espaço reservado. Não calcule
+"hoje" no render do servidor dessas páginas — congelaria a data do build e quebraria a
+hidratação. `/painel/agenda` é dinâmica e recebe `today` do servidor.
+
+**Busca por data no `/explorar`.** Barra do hero com O quê · Quando · Horário · Onde
+(`ExploreSearchBar.jsx`). Os campos da barra são um **rascunho**: a grade só muda ao clicar
+em "Buscar" (ou Enter), e o botão ganha destaque enquanto há mudança não aplicada. Os
+filtros da lateral continuam valendo na hora; no topo deles fica o botão em destaque
+"Disponível hoje +10%" e, como grupo igual aos outros, "Data do evento" (amanhã, sábado e
+calendário). Estado em `?data=` (`hoje` ou `AAAA-MM-DD`) e `?hora=`. Com data, a lista
+mostra quem está livre (com horário, quem comporta o show mais curto que oferece começando
+naquela hora); quem não informou agenda vai para a seção "Agenda não informada", no fim;
+ocupado, de folga ou fora do horário sai. Sem ninguém livre, sugere os dias próximos com
+mais artistas livres, respeitando os outros filtros.
 
 As Server Actions **são a proteção de papel** (ver "Autorização"): quem pode disparar
 cada status está no `WHERE` do `UPDATE`. Transição e valores continuam com os triggers;

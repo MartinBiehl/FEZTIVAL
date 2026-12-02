@@ -1,0 +1,55 @@
+.next-free-dates {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.next-free-dates__title {
+  color: var(--text-tertiary);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.next-free-dates ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.next-free-dates__chip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--artist-color, var(--cyan)) 10%, white);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+}
+
+.next-free-dates__chip:hover {
+  border-color: var(--ink);
+  transform: translateY(-2px);
+}
+
+.next-free-dates__chip strong {
+  font-size: 0.76rem;
+}
+
+.next-free-dates__chip span {
+  color: var(--text-secondary);
+  font-family: var(--font-numeric);
+  font-size: 0.68rem;
+}
+
+.next-free-dates__chip--today {
+  border-color: color-mix(in srgb, var(--orange) 50%, transparent);
+  background: color-mix(in srgb, var(--yellow) 35%, white);
+}

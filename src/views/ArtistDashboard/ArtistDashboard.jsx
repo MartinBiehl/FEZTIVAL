@@ -5,7 +5,7 @@ import Link from 'next/link';
 import useActionSubmit from '../../hooks/useActionSubmit.js';
 import { answerQuestion } from '../../lib/questionActions.js';
 import AccountBar from '../../components/AccountBar/AccountBar.jsx';
-import { BookingStatusActions } from '../../components/BookingActions/BookingActions.jsx';
+import { BookingStatusActions, SameDayBadge } from '../../components/BookingActions/BookingActions.jsx';
 import { whatsappUrl } from '../../lib/phone.js';
 import {
   STATUS_LABEL, dateParts, formatCompactMoney, formatEventTimeRange, formatMoney,
@@ -122,7 +122,10 @@ function ArtistDashboard({
                       </small>
                     )}
                   </div>
-                  <b>{formatMoney(proposal.agreedPrice)}</b>
+                  <b className="dashboard-proposals__price">
+                    {formatMoney(proposal.agreedPrice)}
+                    <SameDayBadge booking={proposal} />
+                  </b>
                   <span className={`dashboard-status ${STATUS_CLASS[proposal.status] ?? ''}`}>
                     {STATUS_LABEL.artist[proposal.status]}
                   </span>
@@ -171,6 +174,7 @@ function ArtistDashboard({
           <section className="dashboard-panel" id="agenda">
             <div className="dashboard-panel__heading">
               <div><p className="eyebrow">Agenda</p><h2>Próximos shows</h2></div>
+              <Link className="dashboard-panel__link" href="/painel/agenda">Abrir agenda →</Link>
             </div>
             {nextShows.length === 0 && <p className="dashboard-empty">Nenhum show confirmado ainda.</p>}
             {nextShows.map((show) => {

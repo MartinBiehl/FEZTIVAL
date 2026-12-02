@@ -25,6 +25,7 @@ export async function fetchArtistDashboard(userId) {
     query(
       `select b.id, b.status, b.event_date, b.event_time, b.event_location, b.event_type,
               b.duration_minutes, b.guest_count, b.sound_structure, b.message, b.agreed_price, b.artist_payout,
+              b.same_day,
               p.full_name as client_name, p.phone as client_phone
          from bookings b
          join profiles p on p.id = b.client_id
@@ -63,6 +64,7 @@ export async function fetchArtistDashboard(userId) {
     message: row.message,
     agreedPrice: row.agreed_price == null ? null : Number(row.agreed_price),
     artistPayout: row.artist_payout == null ? null : Number(row.artist_payout),
+    sameDay: row.same_day,
     clientName: row.client_name ?? 'Contratante',
     clientPhone: row.client_phone ?? null,
   }));
@@ -122,7 +124,7 @@ export async function fetchClientBookings(userId) {
      */
     query(
       `select b.id, b.status, b.event_date, b.event_time, b.event_type, b.event_location,
-              b.agreed_price, b.guest_count, b.sound_structure, b.message, b.duration_minutes,
+              b.agreed_price, b.guest_count, b.sound_structure, b.message, b.duration_minutes, b.same_day,
               a.slug as artist_slug, a.stage_name as artist_name,
               a.color as artist_color, a.cover_url as artist_cover_url,
               case when b.status in ('accepted', 'confirmed') then p.phone end as artist_phone,
@@ -148,6 +150,7 @@ export async function fetchClientBookings(userId) {
     soundStructure: row.sound_structure,
     message: row.message,
     durationMinutes: row.duration_minutes,
+    sameDay: row.same_day,
     artistName: row.artist_name ?? 'Artista indisponível',
     artistSlug: row.artist_slug ?? null,
     artistColor: row.artist_color ?? null,

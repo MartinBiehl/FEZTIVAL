@@ -6,7 +6,8 @@ import {
 import useModalDialog from '../../hooks/useModalDialog.js';
 import './ArtistPreviewModal.css';
 
-function ArtistPreviewModal({ artist, onClose, returnFocusRef }) {
+/* date: data da busca do /explorar, levada ao perfil para o dia ja vir escolhido. */
+function ArtistPreviewModal({ artist, onClose, returnFocusRef, date = null }) {
   const shouldReduceMotion = useReducedMotion();
   const { dialogRef, initialFocusRef } = useModalDialog({
     isOpen: true,
@@ -138,7 +139,7 @@ function ArtistPreviewModal({ artist, onClose, returnFocusRef }) {
           </section>
           )}
 
-          <Link className="artist-preview-dialog__cta" href={`/artista/${artist.slug}`}>
+          <Link className="artist-preview-dialog__cta" href={`/artista/${artist.slug}${date ? `?data=${date}` : ''}`}>
             Ver perfil completo <span aria-hidden="true">→</span>
           </Link>
         </motion.div>

@@ -1,5 +1,6 @@
 import 'server-only';
 import { query, queryOne } from './db.js';
+import { buildAgenda, bookedDaysFrom, AGENDA_HORIZON_DAYS } from './availability.js';
 
 /*
  * Leitura de artistas a partir do banco.
@@ -33,6 +34,7 @@ export function categoryLabel(value) {
  */
 function toArtist(row, summary) {
   return {
+    agenda: toPublicAgenda(row),
     id: row.id,
     slug: row.slug,
     name: row.stage_name,
@@ -64,6 +66,17 @@ function toArtist(row, summary) {
       .filter((minutes) => minutes != null)
       .sort((a, b) => a - b),
   };
+}
+
+/*
+ * Agenda publica: rotina, excecoes e as faixas livres dos dias com show. As
+ * reservas cruas (agenda_busy) so servem para calcular essas faixas e NUNCA
+ * saem daqui -- o publico ve quando o artista esta livre, nao o que ele marcou.
+ */
+function toPublicAgenda(row) {
+  const agenda = buildAgenda(row.weekly_hours, row.agenda_exceptions);
+  agenda.bookedDays = bookedDaysFrom(agenda, row.agenda_busy);
+  return agenda;
 }
 
 /* 0 = domingo, 6 = sabado (convencao de artist_weekly_hours e Date.getDay()). */
@@ -153,6 +166,9 @@ function toArtistDetail(row, summary, reviews) {
   };
 }
 
+/* "Hoje" no fuso do produto, para os recortes da agenda. */
+const TODAY_SP = "(now() at time zone 'America/Sao_Paulo')::date";
+
 /*
  * Colunas do catalogo: o /explorar so precisa do cartao. As listas vem
  * agregadas em JSON, ja na ordem de exibicao, para cada artista custar uma
@@ -174,7 +190,27 @@ const ARTIST_LIST_COLUMNS = `
   ), '[]') as services,
   array(
     select sa.city from artist_service_areas sa where sa.artist_id = a.id order by sa.sort_order
-  ) as service_areas
+  ) as service_areas,
+  coalesce((
+    select json_agg(json_build_object(
+      'weekday', h.weekday, 'is_available', h.is_available, 'opens_at', h.opens_at, 'closes_at', h.closes_at
+    ) order by h.weekday)
+    from artist_weekly_hours h where h.artist_id = a.id
+  ), '[]') as weekly_hours,
+  coalesce((
+    select json_agg(json_build_object(
+      'date', v.date, 'is_available', v.is_available, 'opens_at', v.opens_at, 'closes_at', v.closes_at
+    ) order by v.date)
+    from availability v
+    where v.artist_id = a.id and v.date between ${TODAY_SP} - 1 and ${TODAY_SP} + ${AGENDA_HORIZON_DAYS}
+  ), '[]') as agenda_exceptions,
+  -- So para calcular as faixas livres (toPublicAgenda); nao vai para a tela.
+  coalesce((
+    select json_agg(json_build_object('date', b.event_date, 'time', b.event_time, 'duration', b.duration_minutes))
+    from bookings b
+    where b.artist_id = a.id and b.status in ('accepted', 'confirmed')
+      and b.event_date between ${TODAY_SP} - 1 and ${TODAY_SP} + ${AGENDA_HORIZON_DAYS} + 1
+  ), '[]') as agenda_busy
 `;
 
 /* O perfil carrega tudo que o artista declarou, na mesma consulta. */
@@ -198,12 +234,6 @@ const ARTIST_DETAIL_COLUMNS = `
                     order by i.sort_order)
     from artist_infrastructure i where i.artist_id = a.id
   ), '[]') as infrastructure,
-  coalesce((
-    select json_agg(json_build_object(
-      'weekday', h.weekday, 'is_available', h.is_available, 'opens_at', h.opens_at, 'closes_at', h.closes_at
-    ) order by h.weekday)
-    from artist_weekly_hours h where h.artist_id = a.id
-  ), '[]') as weekly_hours,
   coalesce((
     select json_agg(json_build_object('name', pm.name, 'detail', pm.detail) order by pm.sort_order)
     from artist_payment_methods apm join payment_methods pm on pm.id = apm.payment_method_id

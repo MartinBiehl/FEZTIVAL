@@ -1,0 +1,337 @@
+/*
+ * Calendario compartilhado. A cor de destaque vem de --calendar-accent: o
+ * perfil passa --artist-color; nas outras telas vale o ciano da marca.
+ */
+.calendar {
+  --calendar-accent: var(--artist-color, var(--cyan));
+  --calendar-cell: 2.6rem;
+  position: relative;
+  width: 100%;
+  font-family: var(--font-numeric);
+  user-select: none;
+}
+
+.calendar__nav {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.calendar__titles {
+  display: grid;
+  grid-template-columns: repeat(var(--calendar-months-titles, 1), 1fr);
+  text-align: center;
+}
+
+.calendar__title {
+  overflow: hidden;
+  font-family: 'Syne', sans-serif;
+  font-size: clamp(0.82rem, 2.6vw, 0.95rem);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 800;
+}
+
+.calendar__arrow {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.calendar__arrow:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: white;
+}
+
+.calendar__arrow:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.calendar__arrow:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+
+.calendar__viewport {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.calendar__months {
+  display: grid;
+  grid-template-columns: repeat(var(--calendar-months), minmax(0, 1fr));
+  gap: 1.75rem;
+}
+
+.calendar__grid {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0.22rem;
+  table-layout: fixed;
+}
+
+.calendar__grid th {
+  padding-bottom: 0.25rem;
+  color: var(--text-tertiary);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.calendar__grid td {
+  padding: 0;
+}
+
+.calendar__day {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: var(--calendar-cell);
+  aspect-ratio: 1;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+}
+
+.calendar__day:hover:not([aria-disabled]) {
+  border-color: var(--ink);
+}
+
+.calendar__day:active:not([aria-disabled]) {
+  transform: scale(0.94);
+}
+
+.calendar__day:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--cyan);
+  outline-offset: 1px;
+}
+
+.calendar__day[aria-disabled] {
+  cursor: default;
+}
+
+.calendar__number {
+  position: relative;
+  z-index: 1;
+}
+
+/* Livre: fundo suave na cor de destaque e um ponto. */
+.calendar__day--available {
+  background: color-mix(in srgb, var(--calendar-accent) 16%, transparent);
+}
+
+.calendar__day--available::after,
+.calendar__day--partial::after,
+.calendar__day--special::after {
+  position: absolute;
+  bottom: 18%;
+  left: 50%;
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 50%;
+  background: var(--calendar-accent);
+  content: '';
+  transform: translateX(-50%);
+}
+
+/* Parcial: metade preenchida -- ha show, mas sobra horario. */
+.calendar__day--partial {
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--calendar-accent) 22%, transparent) 50%,
+    color-mix(in srgb, var(--ink) 7%, transparent) 50%);
+}
+
+/* Cheio: hachura neutra. */
+.calendar__day--booked {
+  background: repeating-linear-gradient(-45deg,
+    color-mix(in srgb, var(--ink) 9%, transparent) 0 3px,
+    transparent 3px 7px);
+  color: var(--text-tertiary);
+}
+
+/* Sem show (folga ou fora da rotina) e encerrado para hoje. */
+.calendar__day--off,
+.calendar__day--late {
+  color: var(--text-tertiary);
+}
+
+.calendar__day--off .calendar__number {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-tertiary) 70%, transparent);
+}
+
+.calendar__day--past {
+  color: var(--text-tertiary);
+  opacity: 0.4;
+}
+
+/* Agenda do artista: dia com horario especial e dia de folga declarada. */
+.calendar__day--special {
+  border-color: color-mix(in srgb, var(--calendar-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--calendar-accent) 22%, transparent);
+}
+
+.calendar__day--dayoff {
+  background: color-mix(in srgb, var(--pink) 12%, transparent);
+  color: color-mix(in srgb, var(--pink) 70%, var(--ink));
+}
+
+.calendar__day--dayoff .calendar__number {
+  text-decoration: line-through;
+}
+
+.calendar__day--today {
+  border-color: var(--ink);
+}
+
+/* Selecao: pilula escura que desliza entre os dias (layoutId). */
+.calendar__selection {
+  position: absolute;
+  inset: -1px;
+  border-radius: 12px;
+  background: var(--ink);
+}
+
+.calendar__day--selected {
+  color: white;
+}
+
+.calendar__day--selected::after {
+  background: white;
+}
+
+/* Selecao multipla (agenda do artista): sem pilula, so o contorno forte. */
+.calendar__day--selected[aria-pressed] {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.calendar__badge {
+  position: absolute;
+  z-index: 2;
+  top: -0.35rem;
+  right: -0.3rem;
+  padding: 0.05rem 0.28rem;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 0.5rem;
+  font-weight: 800;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.calendar__marker {
+  position: absolute;
+  z-index: 2;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+}
+
+.calendar__marker--demand {
+  background: var(--orange);
+}
+
+.calendar__marker--show {
+  background: var(--purple);
+}
+
+/* Legenda reutilizavel. */
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  list-style: none;
+}
+
+.calendar-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.calendar-legend__swatch {
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.calendar-legend__swatch--available {
+  background: color-mix(in srgb, var(--calendar-accent, var(--artist-color, var(--cyan))) 30%, white);
+}
+
+.calendar-legend__swatch--partial {
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--calendar-accent, var(--artist-color, var(--cyan))) 35%, white) 50%,
+    color-mix(in srgb, var(--ink) 8%, white) 50%);
+}
+
+.calendar-legend__swatch--booked {
+  background: repeating-linear-gradient(-45deg,
+    color-mix(in srgb, var(--ink) 14%, white) 0 3px, white 3px 6px);
+}
+
+.calendar-legend__swatch--off {
+  background: var(--surface-elevated);
+}
+
+.calendar-legend__swatch--special {
+  border-color: color-mix(in srgb, var(--calendar-accent, var(--artist-color, var(--cyan))) 60%, white);
+  background: color-mix(in srgb, var(--calendar-accent, var(--artist-color, var(--cyan))) 30%, white);
+}
+
+.calendar-legend__swatch--dayoff {
+  background: color-mix(in srgb, var(--pink) 18%, white);
+}
+
+.calendar-legend__swatch--demand,
+.calendar-legend__swatch--show {
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--orange);
+}
+
+.calendar-legend__swatch--show {
+  background: var(--purple);
+}
+
+@media (max-width: 640px) {
+  .calendar {
+    --calendar-cell: 2.35rem;
+  }
+
+  .calendar__months {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calendar__grid {
+    border-spacing: 0.15rem;
+  }
+}

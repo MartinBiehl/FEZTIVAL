@@ -52,6 +52,7 @@ function ProposalReviewModal({
   onConfirm,
   returnFocusRef,
   isSending = false,
+  sameDay = false,
 }) {
   const shouldReduceMotion = useReducedMotion();
   const { dialogRef, initialFocusRef } = useModalDialog({
@@ -61,7 +62,7 @@ function ProposalReviewModal({
   });
   const titleId = 'proposal-review-title';
   const descriptionId = 'proposal-review-description';
-  const estimate = estimatePrice(artist, proposal.duration);
+  const estimate = estimatePrice(artist, proposal.duration, { sameDay });
   const message = proposal.message?.trim();
   const venueName = proposal.venueName?.trim();
   // Rascunho salvo antes da troca de campos ainda traz "location" pronto.
@@ -156,6 +157,7 @@ function ProposalReviewModal({
               <strong>{formatMoney(estimate)}</strong>
             </div>
             <p>
+              {sameDay && estimate != null && <>Inclui +10% por ser para hoje. </>}
               {artist.name} confirma o valor final ao aceitar. Enviar não gera cobrança.
             </p>
             {/* Sem formas de pagamento cadastradas, a lista ficaria so com o titulo. */}

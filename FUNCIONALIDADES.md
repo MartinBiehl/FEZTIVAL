@@ -26,7 +26,17 @@ deliberadamente "conhecer a empresa" de "usar o marketplace".
 
 Lista os artistas publicados, lendo do banco em Server Component.
 
-**Busca textual** — campo único que casa, sem diferenciar acento ou caixa, com:
+**Busca em destaque por data** — no topo da página, uma barra com **O quê · Quando ·
+Horário · Onde**. A grade só é filtrada ao clicar em "Buscar". Escolhida a data, a lista mostra só quem está livre naquele dia (e, com
+horário, quem comporta um show começando naquela hora), cada cartão com o selo da faixa
+livre ("Livre · 21h–3h"). Quem ainda não informou agenda aparece numa seção separada no
+fim, "Agenda não informada". Sem ninguém livre, a página sugere os dias próximos com mais
+artistas livres. A data fica no endereço (`?data=`, inclusive `?data=hoje`).
+
+**Disponível hoje (+10%)** — botão em destaque no topo dos filtros (e atalho no calendário da busca).
+Os preços dos cartões já aparecem com o acréscimo de 10% do mesmo dia.
+
+**Busca textual** — campo "O quê" que casa, sem diferenciar acento ou caixa, com:
 nome, categoria, localização e gêneros musicais.
 
 **Filtro por categoria** — abas (`Todos`, `DJ`, `Banda`, `Cantor`…) com a
@@ -36,6 +46,7 @@ contagem real de artistas em cada uma, calculada a partir do banco.
 
 | Filtro | Opções |
 |---|---|
+| Data do evento | Amanhã, o próximo sábado ou qualquer data do calendário |
 | Preço | Até R$ 1.000, R$ 1.000 a 2.000, R$ 2.000 a 3.000, Acima de R$ 3.000, Sob consulta |
 | Cidade do evento | cidade base do artista e cidades que ele atende |
 | Tempo de set | Até 1h, 1h a 2h, 2h a 3h, Mais de 3h, 6h+ |
@@ -64,9 +75,13 @@ Página completa, prerenderizada como HTML estático para ser indexável. Seçõ
 | Seção | Conteúdo |
 |---|---|
 | **Sobre** | Biografia escrita pelo artista e gêneros |
+| **Agenda** | Calendário com os dias livres, parcialmente livres, cheios e sem show; ao escolher um dia, a duração do show e a grade de horários de início (os indisponíveis aparecem apagados). Quem contrata marca o início, vê o período do show e o valor, e vai à proposta com data, horário e duração preenchidos. Mostra também a rotina semanal. Só faixas livres são públicas: os shows marcados ficam em sigilo |
 | **Fotos** | Galeria enviada pelo artista, com lightbox navegável |
 | **Serviços** | Pacotes ofertados, com preço e duração |
 | **Mais informações** | Formas de pagamento, tipos de local atendidos, área de atuação, infraestrutura (o que leva, negocia ou exige) e horários |
+
+A lateral de reserva mostra as **próximas datas livres** como atalhos para a proposta, e o
+topo do perfil, a próxima data livre.
 | **Avaliações** | Notas de contratações concluídas |
 | **Pergunte antes de contratar** | Perguntas e respostas públicas; perguntar exige login |
 
@@ -78,14 +93,22 @@ Página completa, prerenderizada como HTML estático para ser indexável. Seçõ
 
 Três etapas, com resumo antes do envio:
 
-1. **Sobre o evento** — tipo, número de convidados, data e horário
+1. **Sobre o evento** — tipo, número de convidados, data (escolhida num calendário com a
+   agenda do artista: dias de folga e cheios ficam bloqueados, e abaixo aparecem as faixas
+   livres do dia) e horário
 2. **Local e duração** — endereço, tempo de set e estrutura de som disponível
 3. **Observações** — mensagem livre para o artista
 
 A proposta é gravada no banco como "aguardando resposta", com o valor estimado
 exibido ao contratante. Enviar exige conta: sem login, o formulário avisa e leva ao
 acesso, voltando depois para o mesmo artista. Não é possível pedir proposta ao
-próprio perfil nem para data passada.
+próprio perfil, para data passada, para um dia de folga do artista, para um horário que
+choca com show já aceito, nem com menos de 3 horas de antecedência. Fora dos dias e
+horários de show do artista a proposta pode ser enviada (ele decide), com aviso.
+
+Vindo do perfil ou da busca, a data (e o horário) chegam preenchidos. Proposta para hoje
+leva **+10%** no valor estimado, que fica com o artista; a comissão de 5% incide sobre o
+total.
 
 ### Ciclo de vida da reserva ✅ *(no banco)*
 
@@ -126,6 +149,17 @@ Na seção **Fotos** o artista envia a foto principal (aparece no topo do perfil
 catálogo e na prévia) e até 12 fotos de galeria, em JPG, PNG ou WEBP. As fotos são
 reduzidas no navegador antes do envio, e a localização gravada pelo celular é
 descartada. Enviar ou remover vale na hora, sem precisar salvar o perfil.
+
+### Agenda do artista (`/painel/agenda`) ✅
+
+Calendário grande com a rotina, as exceções, os shows marcados e as propostas
+aguardando. O artista seleciona um dia, um intervalo (arrastar ou Shift) ou vários dias
+(Ctrl) e escolhe: **seguir a rotina**, **horário especial** ou **folga**. Salva na hora, com
+"Desfazer". Folga sobre um show já aceito avisa que o show continua marcado. A rotina
+semanal continua em "Meu perfil".
+
+Ao aceitar ou confirmar uma proposta, o sistema recusa se já houver outro show aceito no
+mesmo horário.
 
 ### Painel do artista (`/painel`) ✅
 
@@ -230,7 +264,6 @@ encontrados no Google.
 | Funcionalidade | Situação |
 |---|---|
 | **Upload de vídeos e áudios** | Só fotos são enviadas; `artist_media` já prevê os outros tipos |
-| **Agenda por data** | Só o horário semanal é editável; datas livres específicas não |
 | **Pagamentos** | Fase posterior |
 | **Login com Google** | Botão desativado |
 | **Chat privado** | Fora do escopo — dúvidas são perguntas públicas no perfil |
