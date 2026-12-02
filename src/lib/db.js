@@ -22,10 +22,6 @@ types.setTypeParser(types.builtins.TIMESTAMPTZ, (value) => new Date(value).toISO
 types.setTypeParser(types.builtins.NUMERIC, (value) => Number(value));
 types.setTypeParser(types.builtins.INT8, (value) => Number(value));
 
-if (!process.env.DATABASE_URL) {
-  throw new Error('Banco nao configurado: defina DATABASE_URL em .env.local.');
-}
-
 /*
  * Limites de tempo: sem eles, com o banco fora do ar ou a rede caindo, a
  * pagina fica carregando para sempre em vez de mostrar um erro.
@@ -35,6 +31,9 @@ if (!process.env.DATABASE_URL) {
  *    Supabase derrubam conexoes ociosas por conta propria).
  */
 function createPool() {
+  if (!process.env.DATABASE_URL) {
+    throw new Error('Banco nao configurado: defina DATABASE_URL em .env.local.');
+  }
   const created = new Pool({
     connectionString: process.env.DATABASE_URL,
     connectionTimeoutMillis: 10_000,
@@ -53,13 +52,24 @@ function createPool() {
   return created;
 }
 
-/* Reaproveita o pool entre recargas do `next dev`, que reavalia os modulos. */
-const pool = globalThis.feztivalPool ?? createPool();
-if (process.env.NODE_ENV !== 'production') globalThis.feztivalPool = pool;
+/*
+ * Criado no primeiro uso, e nao ao importar: o `next build` importa os
+ * modulos sem banco (a imagem Docker e montada sem DATABASE_URL).
+ * Reaproveitado entre recargas do `next dev`, que reavalia os modulos.
+ */
+let pool = globalThis.feztivalPool;
+
+function getPool() {
+  if (!pool) {
+    pool = createPool();
+    if (process.env.NODE_ENV !== 'production') globalThis.feztivalPool = pool;
+  }
+  return pool;
+}
 
 /* Todas as linhas. Use sempre parametros ($1, $2...), nunca interpolacao. */
 export async function query(text, params) {
-  const result = await pool.query(text, params);
+  const result = await getPool().query(text, params);
   return result.rows;
 }
 
@@ -74,7 +84,7 @@ export async function queryOne(text, params) {
  * fn recebe { query, queryOne } com a mesma assinatura das funcoes acima.
  */
 export async function transaction(fn) {
-  const client = await pool.connect();
+  const client = await getPool().connect();
   const tx = {
     query: async (text, params) => (await client.query(text, params)).rows,
     queryOne: async (text, params) => (await client.query(text, params)).rows[0] ?? null,

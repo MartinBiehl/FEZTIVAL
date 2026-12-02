@@ -2,10 +2,12 @@
  * Configuração de site usada pela metadata, Open Graph e sitemap.
  *
  * SITE_URL é o único lugar onde a URL absoluta é definida — não repita o
- * domínio em outros arquivos. O valor atual é um PLACEHOLDER: o site ainda
- * não foi publicado. Troque aqui quando o domínio real existir.
+ * domínio em outros arquivos. Vem da variável SITE_URL: o domínio canônico
+ * de PRODUÇÃO, inclusive na homologação (que não é indexada). Páginas
+ * estáticas a gravam no build; por isso a imagem Docker recebe o valor como
+ * argumento de build. Sem a variável, vale o placeholder.
  */
-export const SITE_URL = 'https://feztival.example.com';
+export const SITE_URL = process.env.SITE_URL?.trim().replace(/\/$/, '') || 'https://feztival.example.com';
 
 export const SITE_NAME = 'Feztival';
 

@@ -21,11 +21,12 @@ export const metadata = {
 };
 
 /*
- * A ordem "Recomendados" é embaralhada por dia, então a página precisa ser
- * revalidada — sem isso o prerender do build congelaria a semente para sempre.
- * 3600s dá uma vantagem de cache mantendo a virada diária.
+ * Renderizada a cada acesso, no servidor (o HTML continua completo para o
+ * buscador). Assim o build nao le o banco -- a imagem Docker e montada sem
+ * ele --, artista recem-publicado aparece na hora e a ordem "Recomendados",
+ * embaralhada por dia, vira a meia-noite sem esperar revalidacao.
  */
-export const revalidate = 3600;
+export const dynamic = 'force-dynamic';
 
 export default async function Page() {
   const [artists, genres] = await Promise.all([fetchArtists(), fetchGenres()]);

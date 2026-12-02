@@ -10,6 +10,9 @@ import { SITE_URL } from '../lib/site.js';
  * /artistas também fica fora: é redirect para /explorar, e listar as duas
  * URLs sinalizaria conteúdo duplicado.
  */
+/* Gerado a cada acesso: o build nao le o banco (a imagem Docker nao tem um). */
+export const dynamic = 'force-dynamic';
+
 export default async function sitemap() {
   const staticRoutes = [
     { url: '/', changeFrequency: 'weekly', priority: 1 },
