@@ -283,10 +283,6 @@ function ProfileEditor({ profile, catalogs }) {
         <main className="editor-main">
           <div className="editor-heading">
             <h1>Seu perfil de artista</h1>
-            <p>
-              É o que contratantes veem antes de pedir uma proposta. Seu endereço é{' '}
-              <code>feztival/artista/{profile.slug}</code> e não muda, para não quebrar links já compartilhados.
-            </p>
           </div>
 
           <Section id="fotos" title="Fotos" description="Enviar ou remover uma foto vale na hora, sem precisar salvar.">
