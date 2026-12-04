@@ -22,9 +22,9 @@ export const metadata = {
 
 /*
  * Renderizada a cada acesso, no servidor (o HTML continua completo para o
- * buscador). Assim o build nao le o banco -- a imagem Docker e montada sem
- * ele --, artista recem-publicado aparece na hora e a ordem "Recomendados",
- * embaralhada por dia, vira a meia-noite sem esperar revalidacao.
+ * buscador). Assim o build nao le o banco, artista recem-publicado aparece
+ * na hora e a ordem "Recomendados", embaralhada por dia, vira a meia-noite
+ * sem esperar revalidacao.
  */
 export const dynamic = 'force-dynamic';
 

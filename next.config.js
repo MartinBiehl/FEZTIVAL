@@ -10,8 +10,6 @@ const nextConfig = {
   // AGENTS.md é documentação canônica mantida à mão neste repo.
   // Impede o `next dev` de anexar o bloco nextjs-agent-rules automaticamente.
   agentRules: false,
-  // Saída enxuta para a imagem Docker: server.js e só as dependências usadas.
-  output: 'standalone',
   /*
    * Cabecalhos de seguranca em todas as respostas:
    *  - frame-ancestors / X-Frame-Options: outro site nao pode abrir o Feztival

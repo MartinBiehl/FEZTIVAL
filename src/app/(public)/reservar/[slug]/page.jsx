@@ -29,8 +29,7 @@ export default async function Page({ params }) {
 }
 
 /*
- * ISR sem prerender no build: o build não lê o banco (a imagem Docker é
- * montada sem ele). Cada perfil é renderizado no primeiro acesso e fica em
+ * ISR sem prerender no build: o build não lê o banco. Cada perfil é renderizado no primeiro acesso e fica em
  * cache como HTML estático — o buscador recebe a mesma página completa — e
  * revalidate atualiza os já gerados. A lista vazia é de propósito: sem
  * generateStaticParams a rota seria renderizada a cada acesso.

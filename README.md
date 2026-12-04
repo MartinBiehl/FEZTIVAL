@@ -19,14 +19,6 @@ npm run db:seed              # 8 artistas de demonstração (nunca em produção
 npm run dev
 ```
 
-### Com Docker (Postgres e e-mail em containers)
-
-Em vez de instalar o Postgres, `docker compose up -d` sobe o Postgres 17 (porta 5433,
-bancos `feztival` e `feztival_test`) e o Mailpit, que mostra os e-mails enviados em
-http://localhost:8025. Copie o `.env.example` e troque `DATABASE_URL` e `SMTP_URL`
-pelas linhas comentadas de Docker; o resto é igual: `npm run db:migrate`,
-`npm run db:seed`, `npm run dev`.
-
 ### Contas de teste
 
 O `npm run db:seed` também cria duas contas que conseguem entrar, ambas com a senha
@@ -136,8 +128,3 @@ rodando; Ctrl+C nos dois encerra.
   app não imprime o e-mail no terminal), e o login com Google não aceita o endereço
   do túnel.
 - Enquanto o túnel está aberto, o site é público e grava no banco local.
-
-## Ambientes e deploy
-
-Ainda não há servidor. A configuração para rodar em containers numa VPS, com deploy pelo
-GitHub Actions, está pronta e desligada: veja [deploy/README.md](deploy/README.md).

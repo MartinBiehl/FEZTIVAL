@@ -21,9 +21,6 @@
 # fotos enviadas pelos artistas em desenvolvimento (MEDIA_DIR)
 /storage
 
-# estado local da CLI do Supabase (projeto antigo, nao usado pelo app)
-/supabase/.temp
-
 # misc
 .DS_Store
 *.pem

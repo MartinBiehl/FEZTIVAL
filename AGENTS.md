@@ -136,10 +136,7 @@ db/
 scripts/db.js         # executor de migrations, seed e testes SQL
 tests/                # testes das Server Actions contra um Postgres real (npm test)
 storage/              # MEDIA_DIR padrão em desenvolvimento (fora do Git)
-compose.yaml          # Postgres e Mailpit do desenvolvimento (docker compose up -d)
-Dockerfile            # imagem de produção (saída standalone do Next)
-deploy/               # pilha da VPS: compose, deploy.sh, backup.sh e Caddy (ver "Ambientes e deploy")
-.github/workflows/    # CI/CD: testes, imagem no GHCR e deploy
+.github/workflows/    # CI: testes em todo PR e push na main
 ```
 
 Cada página mantém seu JSX e CSS juntos em `src/views/NomeDaPagina`. Componentes
@@ -214,10 +211,11 @@ garante o 404 já no HTML inicial. A view recebe o artista por prop.
 As duas rotas usam ISR: `generateStaticParams` devolve lista vazia e `revalidate = 3600`.
 Cada perfil é renderizado no primeiro acesso e fica em cache como HTML estático — o
 buscador recebe a página completa, o ponto central do SEO —, e os já gerados se
-atualizam em até uma hora. A lista vazia é de propósito: **o build não lê o banco**,
-porque a imagem Docker é montada sem ele. Pelo mesmo motivo `/explorar` e o sitemap são
-renderizados a cada acesso (`dynamic = 'force-dynamic'`), e `db.js` só cria a conexão na
-primeira consulta. Não reintroduza leitura do banco no build: ela quebra o CI.
+atualizam em até uma hora. A lista vazia é de propósito: **o build não lê o banco**.
+Assim qualquer máquina compila sem Postgres, e o HTML não congela os dados de quem fez o
+build. Pelo mesmo motivo `/explorar` e o sitemap são renderizados a cada acesso
+(`dynamic = 'force-dynamic'`) — artista recém-publicado aparece na hora —, e `db.js` só
+cria a conexão na primeira consulta.
 
 ## Regras de frontend
 
@@ -283,9 +281,7 @@ npm run build    # não precisa do banco (ver "Rotas do produto")
 npm run start    # serve o build de produção
 ```
 
-Banco de dados (Postgres 17; em desenvolvimento, `docker compose up -d` — que sobe
-`feztival` e `feztival_test` na porta 5433, URLs no `.env.example` — ou
-`brew install postgresql@17`):
+Banco de dados (Postgres 17; em desenvolvimento, `brew install postgresql@17`):
 
 ```bash
 createdb feztival
@@ -312,44 +308,28 @@ Variáveis de ambiente (todas só do servidor; nenhuma é `NEXT_PUBLIC_`):
 | `MEDIA_DIR` | pasta das fotos enviadas (padrão `storage/media`). Precisa de disco persistente |
 | `SMTP_URL` | SMTP dos e-mails de conta. Vazio só em desenvolvimento: os e-mails vão para o terminal. Em produção a falta dele é erro |
 | `MAIL_FROM` | remetente dos e-mails |
-| `SITE_URL` | domínio canônico de produção (sitemap, canonical, Open Graph, JSON-LD). Páginas estáticas o gravam no build: a imagem Docker o recebe como argumento de build. Sem ele vale o placeholder |
-| `APP_URL` | endereço deste ambiente, usado nos links dos e-mails |
+| `SITE_URL` | domínio canônico de produção (sitemap, canonical, Open Graph, JSON-LD). Páginas estáticas o gravam no build: defina-o antes do `npm run build`. Sem ele vale o placeholder |
+| `APP_URL` | endereço fixo do site, usado nos links dos e-mails. Vazio, o link usa o endereço pelo qual a requisição chegou — o que faz o túnel funcionar sem configuração |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | credenciais do "Continuar com Google" (ver "Login com Google"). Vazias, o botão não aparece. Lidas a cada acesso: `/entrar` e os cadastros são dinâmicos por causa delas |
 
 > **Hospedagem.** Fotos em disco local exigem um servidor com disco persistente (VPS,
 > container com volume). Em plataformas sem disco próprio (Vercel e afins) as fotos se
 > perderiam a cada deploy; ali, troque `mediaStorage.js` por um storage de objetos.
 
-## Ambientes e deploy
+## Ambientes
 
-| Ambiente | Onde | Como chega |
-|---|---|---|
-| Desenvolvimento | máquina de cada um: `npm run dev` + `compose.yaml` (Postgres e Mailpit) | — |
-| Apresentação | build de produção na máquina de alguém, exposto por um túnel da Cloudflare (README, "Apresentar pelo túnel") | manual |
+| Ambiente | Onde |
+|---|---|
+| Desenvolvimento | máquina de cada um, `npm run dev` |
+| Apresentação | build de produção na máquina de alguém, exposto por um túnel da Cloudflare (README, "Apresentar pelo túnel") |
 
-**Hoje não há servidor.** O projeto é apresentado pelo túnel, que só fica no ar enquanto
-a máquina estiver ligada. A pilha de deploy (Dockerfile, `deploy/`, jobs de imagem e
-deploy do CI) está pronta e desligada: liga com a variável do repositório
-`DEPLOY_ENABLED=true` quando houver VPS. Foi preparada para uma `e2-micro` do Google
-Cloud (x86, 1 GB, um ambiente só); `deploy.sh`, `deploy/compose.yml` e o `Caddyfile` já
-aceitam a pilha `staging` para uma VPS maior (ver `deploy/README.md`).
+**Não há servidor nem deploy.** O túnel só fica no ar enquanto a máquina estiver ligada,
+e o endereço muda a cada vez que é aberto. Uma configuração de Docker e deploy em VPS
+chegou a ser feita e foi removida por não ser usada; está no histórico do Git (commit
+`0ea165e`) se um dia houver servidor.
 
-O GitHub Actions (`.github/workflows/ci.yml`) roda os testes em todo PR e push. Com o
-deploy ligado, também publica a imagem no GHCR (`ghcr.io/<repo>:sha-<commit>`,
-`linux/amd64`) e entra na VPS por SSH para rodar `deploy/deploy.sh`, que aplica as migrations, troca o container e espera o
-`/api/health`; se a versão nova não ficar saudável, volta para a anterior. Na VPS, o
-ambiente é uma pilha Docker Compose com app e Postgres, atrás de um Caddy com HTTPS
-automático. Passo a passo, backup e restauração: `deploy/README.md`.
-
-Consequências para quem muda o código:
-
-- **Migration compatível com a versão anterior.** Ela roda antes do app novo e fica se
-  houver rollback: adicionar coluna ou tabela, sim; renomear ou apagar, só num deploy
-  seguinte.
-- **Uma réplica por ambiente.** Fotos em volume local e cache de páginas (ISR) dentro do
-  container. Escalar exige storage de objetos e cache compartilhado.
-- **Variável nova de ambiente** entra em `.env.example`, `deploy/env.example` e na
-  tabela acima; segredo nunca vai para a imagem.
+O GitHub Actions (`.github/workflows/ci.yml`) roda `npm run db:migrate`, `npm run db:test`
+e `npm test` contra um Postgres temporário em todo PR e push na `main`.
 
 ## SEO e metadata
 

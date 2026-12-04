@@ -4,8 +4,8 @@
  * SITE_URL é o único lugar onde a URL absoluta é definida — não repita o
  * domínio em outros arquivos. Vem da variável SITE_URL: o domínio canônico
  * de PRODUÇÃO, inclusive na homologação (que não é indexada). Páginas
- * estáticas a gravam no build; por isso a imagem Docker recebe o valor como
- * argumento de build. Sem a variável, vale o placeholder.
+ * estáticas a gravam no build: defina-a antes do `npm run build`. Sem a
+ * variável, vale o placeholder.
  */
 export const SITE_URL = process.env.SITE_URL?.trim().replace(/\/$/, '') || 'https://feztival.example.com';
 

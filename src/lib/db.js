@@ -54,7 +54,7 @@ function createPool() {
 
 /*
  * Criado no primeiro uso, e nao ao importar: o `next build` importa os
- * modulos sem banco (a imagem Docker e montada sem DATABASE_URL).
+ * modulos e nao deve precisar de banco nem de DATABASE_URL.
  * Reaproveitado entre recargas do `next dev`, que reavalia os modulos.
  */
 let pool = globalThis.feztivalPool;
