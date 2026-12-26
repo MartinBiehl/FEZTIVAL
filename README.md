@@ -19,6 +19,26 @@ npm run db:seed              # 8 artistas de demonstração (nunca em produção
 npm run dev
 ```
 
+### Com Docker (qualquer sistema)
+
+Sobe o site em modo de produção e o Postgres, sem instalar Node nem banco. Precisa só do
+Docker Desktop aberto:
+
+```bash
+docker compose up --build -d      # http://localhost:3000; as migrations rodam sozinhas
+docker compose run --rm -e NODE_ENV=development app node scripts/db.js seed   # uma vez
+docker compose logs -f app        # acompanhar
+docker compose down               # parar (os dados ficam)
+```
+
+- SMTP e Google vêm do `.env.local`, se ele existir. Sem `SMTP_URL`, o cadastro novo dá erro.
+- Mudou o código? Rode `docker compose up --build -d` de novo. Para programar, prefira o
+  `npm run dev`, que atualiza a tela ao salvar.
+- O banco do Docker é separado do instalado na máquina. Fica na porta 5433:
+  `postgres://feztival:feztival@localhost:5433/feztival`.
+- `docker compose down -v` **apaga** o banco e as fotos do Docker.
+- A porta 3000 precisa estar livre: pare antes o `npm run dev` ou o `npm run start`.
+
 ### Contas de teste
 
 O `npm run db:seed` também cria duas contas que conseguem entrar, ambas com a senha
@@ -117,6 +137,8 @@ brew install cloudflared                          # uma vez
 npm run db:migrate && npm run build && npm run start
 cloudflared tunnel --url http://localhost:3000    # em outro terminal
 ```
+
+Com Docker, `docker compose up --build -d` substitui a segunda linha.
 
 O endereço `https://….trycloudflare.com` impresso pelo segundo comando é o link para
 compartilhar. Ele muda a cada execução e só funciona enquanto os dois comandos estiverem

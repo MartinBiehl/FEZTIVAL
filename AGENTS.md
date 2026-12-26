@@ -136,6 +136,8 @@ db/
 scripts/db.js         # executor de migrations, seed e testes SQL
 tests/                # testes das Server Actions contra um Postgres real (npm test)
 storage/              # MEDIA_DIR padrão em desenvolvimento (fora do Git)
+Dockerfile            # build de produção; aplica as migrations ao iniciar
+compose.yaml          # site + Postgres locais (docker compose up --build)
 .github/workflows/    # CI: testes em todo PR e push na main
 ```
 
@@ -321,12 +323,18 @@ Variáveis de ambiente (todas só do servidor; nenhuma é `NEXT_PUBLIC_`):
 | Ambiente | Onde |
 |---|---|
 | Desenvolvimento | máquina de cada um, `npm run dev` |
-| Apresentação | build de produção na máquina de alguém, exposto por um túnel da Cloudflare (README, "Apresentar pelo túnel") |
+| Docker | site (build de produção) e Postgres em containers, na máquina de cada um: `docker compose up --build` (README, "Com Docker") |
+| Apresentação | build de produção na máquina de alguém, com ou sem Docker, exposto por um túnel da Cloudflare (README, "Apresentar pelo túnel") |
 
 **Não há servidor nem deploy.** O túnel só fica no ar enquanto a máquina estiver ligada,
-e o endereço muda a cada vez que é aberto. Uma configuração de Docker e deploy em VPS
-chegou a ser feita e foi removida por não ser usada; está no histórico do Git (commit
-`0ea165e`) se um dia houver servidor.
+e o endereço muda a cada vez que é aberto. O Docker é só local. Uma
+configuração de deploy em VPS (Caddy, rollback, backup) chegou a ser feita e foi removida
+por não ser usada; está no histórico do Git (commit `0ea165e`) se um dia houver servidor.
+
+No `compose.yaml`, banco e fotos ficam nos volumes `pgdata` e `media`, e `DATABASE_URL` e
+`MEDIA_DIR` prevalecem sobre o `.env.local`. O `.dockerignore` mantém os `.env*` fora da
+imagem: segredo entra só ao rodar. O build da imagem não tem banco, outro motivo para não
+ler o Postgres no `next build`.
 
 O GitHub Actions (`.github/workflows/ci.yml`) roda `npm run db:migrate`, `npm run db:test`
 e `npm test` contra um Postgres temporário em todo PR e push na `main`.

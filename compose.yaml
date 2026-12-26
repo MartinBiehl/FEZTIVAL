@@ -1,0 +1,47 @@
+# Site (build de producao) e Postgres, sem instalar Node nem banco:
+#   docker compose up --build
+# Portas so nesta maquina (127.0.0.1); para mostrar a outros, use o tunel (README).
+name: feztival
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: feztival
+      # Banco local, inacessivel de fora: a senha nao protege nada publico.
+      POSTGRES_PASSWORD: feztival
+      POSTGRES_DB: feztival
+    ports:
+      # 5433 para conviver com um Postgres ja instalado na 5432.
+      - 127.0.0.1:5433:5432
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Por TCP: durante a criacao do banco o Postgres so atende pelo socket.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, feztival]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    # SMTP e Google vem do .env.local, se existir; o bloco abaixo prevalece.
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      DATABASE_URL: postgres://feztival:feztival@db:5432/feztival
+      MEDIA_DIR: /data/media
+    ports:
+      - 127.0.0.1:3000:3000
+    volumes:
+      - media:/data/media
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  media:

@@ -1,0 +1,15 @@
+# Segredos e dados locais nunca entram na imagem.
+.env*
+storage
+.git
+.github
+.claude
+.playwright-mcp
+.next
+node_modules
+extracted-fonts
+tests
+**/.DS_Store
+*.md
+Dockerfile
+compose.yaml
